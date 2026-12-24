@@ -8,6 +8,7 @@ namespace XingXian.Game
     {
         public float Amp = 3f;
         public float Speed = 2.5f;
+        public float SwayDeg = 0f; // >0 时附带轻微左右摇摆（骨骼式待机摆动）
         Vector3 basePos;
         float phase;
 
@@ -20,6 +21,8 @@ namespace XingXian.Game
         void Update()
         {
             transform.localPosition = basePos + new Vector3(0, Mathf.Sin(Time.time * Speed + phase) * Amp, 0);
+            if (SwayDeg > 0f)
+                transform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(Time.time * Speed * 0.72f + phase) * SwayDeg);
         }
     }
 

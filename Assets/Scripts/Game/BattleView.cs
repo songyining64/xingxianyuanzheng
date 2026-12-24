@@ -98,6 +98,20 @@ namespace XingXian.Game
             public Color BaseColor;
         }
 
+        class DmgAgg
+        {
+            public float Amount;
+            public bool Crit, Hit, Dot;
+        }
+
+        class ScreenFlash
+        {
+            public GameObject Go;
+            public SpriteRenderer Sr;
+            public float Life, MaxLife, Alpha;
+            public Color Color;
+        }
+
         readonly Dictionary<int, UnitView> views = new Dictionary<int, UnitView>();
         readonly List<GameObject> arenaProps = new List<GameObject>();
         readonly List<Spark> sparks = new List<Spark>();
@@ -106,6 +120,7 @@ namespace XingXian.Game
         readonly List<Projectile> projectiles = new List<Projectile>();
         readonly List<LightningBolt> bolts = new List<LightningBolt>();
         readonly List<ShockwaveRing> shockwaves = new List<ShockwaveRing>();
+        readonly List<ScreenFlash> screenFlashes = new List<ScreenFlash>();
 
         static Font cnFont;
         Camera battleCam;
@@ -115,6 +130,7 @@ namespace XingXian.Game
         bool finished;
         float finishTimer;
         float shakeTimer, shakeAmp;
+        float hitstopTimer; // 顿帧：命中瞬间冻结战场 0.05s，制造打击感
         int slashToggle;
 
         public static BattleView Active;
@@ -340,6 +356,43 @@ namespace XingXian.Game
             shakeTimer = Mathf.Max(shakeTimer, dur);
         }
 
+        void TriggerHitstop(float seconds)
+        {
+            hitstopTimer = Mathf.Max(hitstopTimer, seconds);
+        }
+
+        // 大招全屏元素闪光（顿帧 + 震屏 + 全屏闪光 = 必杀三件套）
+        void SpawnScreenFlash(Color c, float alpha, float dur = 0.30f)
+        {
+            var go = new GameObject("ScreenFlash");
+            go.layer = BattleLayer;
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = UIStyle.Glow();
+            sr.color = new Color(c.r, c.g, c.b, 0f);
+            sr.sortingOrder = 28;
+            go.transform.position = new Vector3(0, 0, 0);
+            go.transform.localScale = new Vector3(640f, 400f, 1f);
+            screenFlashes.Add(new ScreenFlash { Go = go, Sr = sr, Life = dur, MaxLife = dur, Alpha = alpha, Color = c });
+        }
+
+        void UpdateScreenFlashes(float dt)
+        {
+            for (int i = screenFlashes.Count - 1; i >= 0; i--)
+            {
+                var f = screenFlashes[i];
+                f.Life -= dt;
+                if (f.Life <= 0 || f.Go == null)
+                {
+                    if (f.Go != null) Destroy(f.Go);
+                    screenFlashes.RemoveAt(i);
+                    continue;
+                }
+                float t = 1f - f.Life / f.MaxLife;
+                float a = Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI);
+                f.Sr.color = new Color(f.Color.r, f.Color.g, f.Color.b, a * f.Alpha);
+            }
+        }
+
         void Update()
         {
             float dt = Time.deltaTime;
@@ -350,6 +403,7 @@ namespace XingXian.Game
             UpdateProjectiles(dt);
             UpdateBolts(dt);
             UpdateShockwaves(dt);
+            UpdateScreenFlashes(dt);
 
             if (finished)
             {
@@ -365,6 +419,14 @@ namespace XingXian.Game
 
             var sim = GameController.I.ActiveSim;
             if (sim == null) { finished = true; return; }
+
+            // 顿帧：命中/大招瞬间冻结战场推进，但特效、跳字继续播
+            if (hitstopTimer > 0f)
+            {
+                hitstopTimer -= dt;
+                AnimateViewsContinuous(dt);
+                return;
+            }
 
             frameTimer += dt * timeScale * Speed;
             const float tickDur = 0.1f;
@@ -406,14 +468,17 @@ namespace XingXian.Game
                 v.CastTimer = Mathf.Max(0, v.CastTimer - dt);
 
                 float flashP = v.FlashTimer / 0.14f;
-                v.Flash.color = new Color(1f, 1f, 1f, flashP * 0.68f);
+                // 受击红闪（橙红），不再是白闪
+                v.Flash.color = new Color(1f, 0.22f, 0.16f, flashP * 0.85f);
                 v.Flash.gameObject.SetActive(v.FlashTimer > 0);
 
                 float lungeK = Mathf.Sin(Mathf.Clamp01(v.LungeTimer / 0.15f) * Mathf.PI);
-                float recoilK = Mathf.Sin(Mathf.Clamp01(v.RecoilTimer / 0.12f) * Mathf.PI);
-                float sx = v.Scale * (1f + lungeK * 0.20f - recoilK * 0.11f);
-                float sy = v.Scale * (1f - lungeK * 0.09f + recoilK * 0.13f);
+                float recoilK = Mathf.Sin(Mathf.Clamp01(v.RecoilTimer / 0.14f) * Mathf.PI);
+                float sx = v.Scale * (1f + lungeK * 0.20f - recoilK * 0.13f);
+                float sy = v.Scale * (1f - lungeK * 0.09f + recoilK * 0.15f);
                 v.Go.transform.localScale = new Vector3(sx, sy, 1f);
+                // 待机摆动：轻微左右摇摆（骨骼式呼吸感，静止立绘不再死板）
+                v.Go.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(Time.time * 1.9f + v.UnitId * 1.3f) * 1.8f);
 
                 // Kenney CC0 双层旋转必杀魔法阵（vfx_magic_ring + vfx_magic_burst）
                 bool ringOn = v.CastTimer > 0;
@@ -470,6 +535,7 @@ namespace XingXian.Game
                         SpawnDeathParticles(view.Go.transform.position, ec);
                         SpawnShockwave(view.Go.transform.position, uf.IsCaptured ? 82f : 60f, ec, 0.36f);
                         TriggerShake(4.2f, 0.12f);
+                        TriggerHitstop(0.035f); // 击杀瞬间微顿帧
                     }
                     view.Go.SetActive(false);
                     continue;
@@ -499,7 +565,7 @@ namespace XingXian.Game
                 }
 
                 float lungeShift = Mathf.Sin(Mathf.Clamp01(view.LungeTimer / 0.15f) * Mathf.PI) * 14f * view.FacingDir;
-                float recoilShift = -Mathf.Sin(Mathf.Clamp01(view.RecoilTimer / 0.12f) * Mathf.PI) * 7f * view.FacingDir;
+                float recoilShift = -Mathf.Sin(Mathf.Clamp01(view.RecoilTimer / 0.14f) * Mathf.PI) * 13f * view.FacingDir;
                 view.Go.transform.position = wp + new Vector3(lungeShift + recoilShift, 0, 0);
 
                 // 血条
@@ -556,6 +622,8 @@ namespace XingXian.Game
                 views.Remove(id);
             }
 
+            // 同单位同帧伤害合并：一帧内同一目标只弹一个汇总数字（不堆叠），暴击仍放大变色
+            Dictionary<int, DmgAgg> dmgAgg = null;
             foreach (var ev in frame.Events)
             {
                 var parts = ev.Split(':');
@@ -572,16 +640,22 @@ namespace XingXian.Game
                     if (!isDot)
                     {
                         v.FlashTimer = 0.13f;
-                        v.RecoilTimer = 0.12f;
-                        if (isCrit) SpawnSlashArc(v.Go.transform.position, -v.FacingDir, new Color(1f, 0.88f, 0.25f), 1.35f);
+                        v.RecoilTimer = 0.14f;
+                        if (isCrit)
+                        {
+                            SpawnSlashArc(v.Go.transform.position, -v.FacingDir, new Color(1f, 0.88f, 0.25f), 1.35f);
+                            TriggerShake(5.5f, 0.14f);
+                            TriggerHitstop(0.05f); // 暴击顿帧
+                            GameAudio.Play(GameAudio.Crit);
+                        }
                     }
-                    if (isCrit) { TriggerShake(5.5f, 0.14f); GameAudio.Play(GameAudio.Crit); }
 
-                    Color c = isCrit ? new Color(1f, 0.88f, 0.22f)
-                        : isDot ? new Color(0.52f, 1f, 0.64f)
-                        : amt >= 800 ? new Color(1f, 0.54f, 0.34f)
-                        : Color.white;
-                    SpawnStaggeredDamageNumber(v, amt, c, isCrit, isDot);
+                    if (dmgAgg == null) dmgAgg = new Dictionary<int, DmgAgg>();
+                    if (!dmgAgg.TryGetValue(uid, out var agg)) { agg = new DmgAgg(); dmgAgg[uid] = agg; }
+                    agg.Amount += amt;
+                    agg.Crit |= isCrit;
+                    agg.Hit |= !isDot;
+                    agg.Dot |= isDot;
                 }
                 else if (kind == "S" && parts.Length >= 3)
                 {
@@ -591,6 +665,10 @@ namespace XingXian.Game
                         sv.LastSkillPopTime = Time.time;
                         Color skCol = Color.Lerp(SpriteFactory.ElementColor(sv.Elem), new Color(1f, 0.96f, 0.78f), 0.42f);
                         SpawnFloatingCallout(sv.Go.transform.position + new Vector3(0, 62f, 0), desc, skCol, 8.8f, 46, 0.95f, new Vector3(0, 18f, 0), 26);
+                        // 必杀三件套：全屏元素闪光 + 顿帧 + 震屏
+                        SpawnScreenFlash(skCol, 0.30f, 0.32f);
+                        TriggerHitstop(0.05f);
+                        TriggerShake(4.6f, 0.14f);
                     }
                 }
                 else if (kind == "B" && parts.Length >= 3)
@@ -628,8 +706,28 @@ namespace XingXian.Game
                     {
                         var ec = nv.FxTag == "fx_frostmoon_trail" ? new Color(0.80f, 0.95f, 1f) : SpriteFactory.ElementColor(nv.Elem);
                         SpawnShockwave(nv.Go.transform.position, rad * 1.05f, ec, 0.40f);
-                        if (rad >= 80f) TriggerShake(6.5f, 0.16f);
+                        if (rad >= 80f)
+                        {
+                            SpawnScreenFlash(ec, 0.22f, 0.28f);
+                            TriggerHitstop(0.05f);
+                            TriggerShake(6.5f, 0.16f);
+                        }
                     }
+                }
+            }
+
+            // 本帧伤害汇总 → 每单位一个数字
+            if (dmgAgg != null)
+            {
+                foreach (var kv in dmgAgg)
+                {
+                    if (!views.TryGetValue(kv.Key, out var v)) continue;
+                    var agg = kv.Value;
+                    int amount = Mathf.Max(1, Mathf.RoundToInt(agg.Amount));
+                    Color c = agg.Crit ? new Color(1f, 0.88f, 0.22f)
+                        : agg.Hit ? (amount >= 800 ? new Color(1f, 0.54f, 0.34f) : Color.white)
+                        : new Color(0.52f, 1f, 0.64f);
+                    SpawnStaggeredDamageNumber(v, amount, c, agg.Crit, agg.Dot && !agg.Hit);
                 }
             }
         }
@@ -1139,6 +1237,7 @@ namespace XingXian.Game
             foreach (var p in projectiles) if (p.Go != null) Destroy(p.Go);
             foreach (var b in bolts) if (b.Go != null) Destroy(b.Go);
             foreach (var sw in shockwaves) if (sw.Go != null) Destroy(sw.Go);
+            foreach (var sf in screenFlashes) if (sf.Go != null) Destroy(sf.Go);
             arenaProps.Clear();
             views.Clear();
             sparks.Clear();
@@ -1147,6 +1246,7 @@ namespace XingXian.Game
             projectiles.Clear();
             bolts.Clear();
             shockwaves.Clear();
+            screenFlashes.Clear();
         }
 
         void OnDestroy()

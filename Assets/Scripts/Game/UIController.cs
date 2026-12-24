@@ -327,7 +327,7 @@ namespace XingXian.Game
                 hi.sprite = SpriteFactory.Get(pf.Roster[0]);
                 hi.preserveAspect = true;
                 hi.raycastTarget = false;
-                hero.AddComponent<FloatAnim>().Amp = 6f;
+                var hfa = hero.AddComponent<FloatAnim>(); hfa.Amp = 6f; hfa.SwayDeg = 2.6f;
             }
 
             MakeText("星 弦 远 征", currentScreen.transform, 0, cy + 250, 720, 90, 68, UIStyle.Gold, TextAnchor.MiddleCenter, true);
@@ -411,7 +411,7 @@ namespace XingXian.Game
                 ? "欢迎回到阿卡迪亚星港！勾选最多5只精灵组建远征队，点击精灵培养属性与亲密度。"
                 : pf.LastNotice;
             MakeSolidBox(currentScreen.transform, 12, noticeY, 696, 32, new Color(0.08f, 0.14f, 0.32f, 0.92f));
-            MakeText(notice, currentScreen.transform, 20, noticeY + 2, 680, 28, 14, new Color(0.68f, 0.94f, 1f), TextAnchor.MiddleCenter);
+            MakeText(notice, currentScreen.transform, 20, noticeY + 2, 680, 28, 15, new Color(0.68f, 0.94f, 1f), TextAnchor.MiddleCenter);
 
             // ---- 精灵仓库横栏（支持翻页，点击选中培养，点角标勾选出战） ----
             float rosterY = noticeY - 118;
@@ -450,11 +450,11 @@ namespace XingXian.Game
                 avi.preserveAspect = true;
                 avi.raycastTarget = false;
 
-                MakeText($"Lv.{sp.Level}\n{sp.EvoStage}/{sp.Species.MaxStage}阶", cBox.transform, 62, 34, 52, 46, 13, UIStyle.TextMain, TextAnchor.MiddleLeft, true);
-                MakeText(sp.DisplayName, cBox.transform, 4, 3, 108, 22, 13, sp.IsShiny ? UIStyle.Gold : ElemTextColor(sp.Species.Element), TextAnchor.MiddleCenter, true);
+                MakeText($"Lv.{sp.Level}\n{sp.EvoStage}/{sp.Species.MaxStage}阶", cBox.transform, 62, 34, 52, 46, 14, UIStyle.TextMain, TextAnchor.MiddleLeft, true);
+                MakeText(sp.DisplayName, cBox.transform, 4, 3, 108, 22, 14, sp.IsShiny ? UIStyle.Gold : ElemTextColor(sp.Species.Element), TextAnchor.MiddleCenter, true);
 
                 // 出战勾选小按钮
-                MakeButton(inSquad ? "✓出战" : "+备战", cBox.transform, 56, 76, 56, 21, () => gc.ToggleExpeditionMember(sp), gold: inSquad, fontSize: 11);
+                MakeButton(inSquad ? "✓出战" : "+备战", cBox.transform, 56, 76, 56, 21, () => gc.ToggleExpeditionMember(sp), gold: inSquad, fontSize: 12);
             }
 
             // ---- 当前选中精灵主展示卡（立绘 + 综合面板 + 升级/突破进化） ----
@@ -470,27 +470,27 @@ namespace XingXian.Game
                 pImg.sprite = SpriteFactory.Get(cur);
                 pImg.preserveAspect = true;
                 pImg.raycastTarget = false;
-                pGo.AddComponent<FloatAnim>().Amp = 3.5f;
+                var hfa2 = pGo.AddComponent<FloatAnim>(); hfa2.Amp = 3.5f; hfa2.SwayDeg = 2.2f;
 
                 string stars = new string('★', cur.TalentStars) + new string('☆', 5 - cur.TalentStars);
-                MakeText($"{cur.DisplayName}  Lv.{cur.Level}", currentScreen.transform, 200, heroY + 146, 320, 34, 24, cur.IsShiny ? UIStyle.Gold : UIStyle.TextMain, TextAnchor.MiddleLeft, true);
+                MakeText($"{cur.DisplayName}  Lv.{cur.Level}", currentScreen.transform, 200, heroY + 148, 320, 34, 24, cur.IsShiny ? UIStyle.Gold : UIStyle.TextMain, TextAnchor.MiddleLeft, true);
                 MakeText($"{cur.Species.ClanName} · {ElementRules.Name(cur.Species.Element)}  |  形态 {cur.EvoStage}/{cur.Species.MaxStage}阶",
-                    currentScreen.transform, 200, heroY + 118, 340, 26, 15, ElemTextColor(cur.Species.Element), TextAnchor.MiddleLeft, true);
+                    currentScreen.transform, 200, heroY + 121, 340, 26, 15, ElemTextColor(cur.Species.Element), TextAnchor.MiddleLeft, true);
                 MakeText($"性格：{NatureRules.Name(cur.Nature)}({NatureRules.Desc(cur.Nature)})",
-                    currentScreen.transform, 200, heroY + 92, 480, 24, 14, UIStyle.TextSub, TextAnchor.MiddleLeft);
+                    currentScreen.transform, 200, heroY + 95, 480, 24, 14, UIStyle.TextSub, TextAnchor.MiddleLeft);
                 MakeText($"天赋评级：{stars}   ♥亲密度：Lv.{cur.AffinityLevel}【{AffinitySystem.Title(cur.AffinityLevel)}】",
-                    currentScreen.transform, 200, heroY + 66, 480, 24, 14, new Color(1f, 0.82f, 0.55f), TextAnchor.MiddleLeft, true);
+                    currentScreen.transform, 200, heroY + 68, 480, 24, 14, new Color(1f, 0.82f, 0.55f), TextAnchor.MiddleLeft, true);
 
                 float defVal = 40f * cur.CalcStat(StatId.Def);
                 int defPct = Mathf.RoundToInt(Mathf.Min(0.55f, defVal / (defVal + 200f)) * 100f);
                 MakeText($"生命 {cur.CalcMaxHp():F0}   攻击 {cur.CalcAtk():F0}   减伤 {defPct}%   攻速 {cur.CalcAtkSpeed():F2}/s",
-                    currentScreen.transform, 200, heroY + 38, 490, 26, 15, UIStyle.HpGreen, TextAnchor.MiddleLeft, true);
+                    currentScreen.transform, 200, heroY + 42, 490, 26, 15, UIStyle.HpGreen, TextAnchor.MiddleLeft, true);
 
                 string evoHint = cur.EvoStage >= cur.Species.MaxStage
                     ? "★ 已达最终形态"
                     : (cur.CanEvolve ? $"★ 可突破至 {cur.EvoStage + 1}阶！" : $"Lv.{cur.NextEvoLevelReq} 解锁下一阶进化");
                 MakeText($"携带技：《{cur.ActiveSkill.Name}》  |  {evoHint}",
-                    currentScreen.transform, 200, heroY + 10, 330, 26, 14, UIStyle.Gold, TextAnchor.MiddleLeft);
+                    currentScreen.transform, 200, heroY + 16, 330, 26, 14, UIStyle.Gold, TextAnchor.MiddleLeft);
 
                 // 升级 & 进化按钮（右侧）
                 MakeButton($"升级 ({cur.UpgradeStardustCost}尘)", currentScreen.transform, 536, heroY + 124, 158, 52, () => gc.DoLevelUp(),
@@ -542,7 +542,7 @@ namespace XingXian.Game
                     Render();
                 }, gold: gc.SelectedDifficultyTier == tier, fontSize: 14);
             }
-            MakeText("⚠️ 警告：远征途中若战败团灭，带入的精灵与装备将永久遗失！", currentScreen.transform, 24, 16, 350, 36, 13, new Color(1f, 0.62f, 0.45f), TextAnchor.MiddleLeft);
+            MakeText("⚠️ 战败团灭将永久失去带入的精灵与装备！", currentScreen.transform, 24, 17, 356, 34, 14, new Color(1f, 0.66f, 0.48f), TextAnchor.MiddleLeft);
 
             int squadCnt = gc.SelectedForExpedition.Count;
             MakeButton($"开启5关探索 (带入{squadCnt}只)", currentScreen.transform, 384, 18, 310, 80, () => gc.LaunchExpedition(), gold: true, fontSize: 22);
@@ -554,7 +554,7 @@ namespace XingXian.Game
             var pf = gc.Profile;
 
             // 1. 独特的 3 个专属技能（每场携带 1 个）
-            MakeText("— 独特专属技能（点击切换本场携带，随进化解锁新流派）—", parent, 12, h - 30, 672, 24, 14, UIStyle.Gold, TextAnchor.MiddleLeft, true);
+            MakeText("— 独特专属技能（点击切换本场携带，随进化解锁新流派）—", parent, 12, h - 30, 672, 24, 15, UIStyle.Gold, TextAnchor.MiddleLeft, true);
             float skH = Mathf.Min(126f, h * 0.34f);
             float skY = h - 34 - skH;
             for (int i = 0; i < cur.Species.Skills.Length && i < 3; i++)
@@ -576,14 +576,14 @@ namespace XingXian.Game
                 }
 
                 string badge = active ? "★已携带" : (unlocked ? "点击携带" : $"需{sk.UnlockStage}阶解锁");
-                MakeText($"[{sk.StyleTag}] {badge}", box.transform, 8, skH - 26, 202, 22, 12, active ? UIStyle.Gold : (unlocked ? UIStyle.HpGreen : UIStyle.Danger), TextAnchor.MiddleLeft, true);
+                MakeText($"[{sk.StyleTag}] {badge}", box.transform, 8, skH - 26, 202, 22, 13, active ? UIStyle.Gold : (unlocked ? UIStyle.HpGreen : UIStyle.Danger), TextAnchor.MiddleLeft, true);
                 MakeText(sk.Name, box.transform, 8, skH - 52, 202, 26, 17, unlocked ? UIStyle.TextMain : UIStyle.TextSub, TextAnchor.MiddleLeft, true);
-                MakeText(sk.Desc, box.transform, 8, 4, 202, skH - 58, 12, UIStyle.TextSub, TextAnchor.UpperLeft);
+                MakeText(sk.Desc, box.transform, 8, 4, 202, skH - 58, 13, UIStyle.TextSub, TextAnchor.UpperLeft);
             }
 
             // 2. 双槽穿戴装备 + 军械库
             float eqTop = skY - 8;
-            MakeText($"— 已穿戴装备 ({cur.Equips.Count}/2，点击卸下) & 基地军械库 (点击穿戴) —", parent, 12, eqTop - 24, 672, 22, 14, UIStyle.TextMain, TextAnchor.MiddleLeft, true);
+            MakeText($"— 已穿戴装备 ({cur.Equips.Count}/2，点击卸下) & 基地军械库 (点击穿戴) —", parent, 12, eqTop - 24, 672, 22, 15, UIStyle.TextMain, TextAnchor.MiddleLeft, true);
 
             float slotY = eqTop - 84;
             for (int i = 0; i < 2; i++)
@@ -597,13 +597,13 @@ namespace XingXian.Game
                     var btn = eb.gameObject.AddComponent<Button>();
                     btn.targetGraphic = eb;
                     btn.onClick.AddListener(() => gc.DoUnequip(cur, sIdx));
-                    MakeText(FormatEquipTitle(eq), eb.transform, 10, 28, 312, 24, 14, RarityColor(eq.Template.Rarity), TextAnchor.MiddleLeft, true);
-                    MakeText(FormatEquipSub(eq), eb.transform, 10, 4, 312, 22, 12, UIStyle.TextSub, TextAnchor.MiddleLeft);
+                    MakeText(FormatEquipTitle(eq), eb.transform, 10, 28, 312, 24, 15, RarityColor(eq.Template.Rarity), TextAnchor.MiddleLeft, true);
+                    MakeText(FormatEquipSub(eq), eb.transform, 10, 4, 312, 22, 13, UIStyle.TextSub, TextAnchor.MiddleLeft);
                 }
                 else
                 {
                     MakeSolidBox(parent, sx, slotY, 332, 56, new Color(0.08f, 0.10f, 0.22f, 0.80f));
-                    MakeText(i == 0 ? "[空装备槽 ① · 点击下方装备穿戴]" : "[空装备槽 ② · 点击下方装备穿戴]", parent, sx, slotY, 332, 56, 13, UIStyle.TextSub, TextAnchor.MiddleCenter);
+                    MakeText(i == 0 ? "[空装备槽 ① · 点击下方装备穿戴]" : "[空装备槽 ② · 点击下方装备穿戴]", parent, sx, slotY, 332, 56, 14, UIStyle.TextSub, TextAnchor.MiddleCenter);
                 }
             }
 
@@ -611,7 +611,7 @@ namespace XingXian.Game
             float armY = slotY - 62;
             if (pf.Armory.Count == 0)
             {
-                MakeText("军械库暂无空闲装备（可通过下方锻造、推进剧情或远征搜刮获得）", parent, 12, armY + 12, 672, 36, 13, UIStyle.TextSub, TextAnchor.MiddleCenter);
+                MakeText("军械库暂无空闲装备（可通过下方锻造、推进剧情或远征搜刮获得）", parent, 12, armY + 12, 672, 36, 14, UIStyle.TextSub, TextAnchor.MiddleCenter);
             }
             else
             {
@@ -623,8 +623,8 @@ namespace XingXian.Game
                     var btn = ab.gameObject.AddComponent<Button>();
                     btn.targetGraphic = ab;
                     btn.onClick.AddListener(() => gc.DoEquip(item));
-                    MakeText(item.Template.Name, ab.transform, 6, 28, 152, 24, 13, RarityColor(item.Template.Rarity), TextAnchor.MiddleCenter, true);
-                    MakeText(FormatAffixShort(item), ab.transform, 4, 4, 156, 22, 11, UIStyle.TextSub, TextAnchor.MiddleCenter);
+                    MakeText(item.Template.Name, ab.transform, 6, 28, 152, 24, 14, RarityColor(item.Template.Rarity), TextAnchor.MiddleCenter, true);
+                    MakeText(FormatAffixShort(item), ab.transform, 4, 4, 156, 22, 12, UIStyle.TextSub, TextAnchor.MiddleCenter);
                 }
             }
 
@@ -674,7 +674,7 @@ namespace XingXian.Game
                 MakeText(StatSystem.Name(st), parent, 26, ry, 76, rowH, 17, UIStyle.TextMain, TextAnchor.MiddleLeft, true);
 
                 Color talCol = tal >= 26 ? UIStyle.Gold : (tal >= 18 ? UIStyle.HpGreen : UIStyle.TextSub);
-                MakeText($"先天天赋 {tal}/31", parent, 106, ry, 145, rowH, 14, talCol, TextAnchor.MiddleLeft, tal >= 25);
+                MakeText($"先天天赋 {tal}/31", parent, 106, ry, 145, rowH, 15, talCol, TextAnchor.MiddleLeft, tal >= 25);
 
                 // 训练加点进度条
                 MakeSolidBox(parent, 255, ry + rowH * 0.5f - 7, 160, 14, new Color(0.05f, 0.07f, 0.16f, 1f));
@@ -767,7 +767,7 @@ namespace XingXian.Game
                     if (ch.RequiresTierCleared > 0) req += $"通关星域{ch.RequiresTierCleared} ";
                     if (ch.RequiresSpeciesId > 0) req += $"拥有[{GameDB.GetSpecies(ch.RequiresSpeciesId).GetName(2)}]且亲密度≥Lv.{ch.RequiresAffinityLevel}";
                 }
-                MakeText(req, row.transform, 14, 12, 440, 48, 13, UIStyle.TextSub, TextAnchor.MiddleLeft);
+                MakeText(req, row.transform, 14, 12, 440, 48, 14, UIStyle.TextSub, TextAnchor.MiddleLeft);
 
                 if (done)
                     MakeButton("已完成", row.transform, 466, 26, 134, 50, () => OpenChapterReader(ch, modal, replayOnly: true), fontSize: 15);
@@ -824,7 +824,7 @@ namespace XingXian.Game
                 MakeText($"{sp.GetName(sp.MaxStage)}  {tag}", card.transform, 162, 122, 434, 32, 18, UIStyle.Gold, TextAnchor.MiddleLeft, true);
                 MakeText($"{sp.ClanName} · {ElementRules.Name(sp.Element)} · 共{sp.MaxStage}阶形态 ({string.Join(" → ", sp.StageNames)})",
                     card.transform, 162, 92, 434, 26, 14, ElemTextColor(sp.Element), TextAnchor.MiddleLeft);
-                MakeText(sp.Lore, card.transform, 162, 54, 434, 36, 13, UIStyle.TextSub, TextAnchor.MiddleLeft);
+                MakeText(sp.Lore, card.transform, 162, 54, 434, 36, 14, UIStyle.TextSub, TextAnchor.MiddleLeft);
 
                 MakeButton(sp.Acquire == AcquireType.Premium ? "免费体验直领终阶" : "领取活动幼灵",
                     card.transform, 396, 10, 198, 42, () => { Destroy(modal); gc.DoClaimPackSpecies(sp.SpeciesId); }, gold: true, fontSize: 15);
@@ -879,10 +879,10 @@ namespace XingXian.Game
                     avi.preserveAspect = true;
                     if (!owned) avi.color = new Color(0.15f, 0.18f, 0.28f, 0.85f);
 
-                    MakeText($"#{sp.SpeciesId} {sp.GetName(sp.MaxStage)}", cell.transform, 84, 82, 114, 38, 14, owned ? UIStyle.Gold : UIStyle.TextSub, TextAnchor.MiddleLeft, true);
+                    MakeText($"#{sp.SpeciesId} {sp.GetName(sp.MaxStage)}", cell.transform, 84, 82, 114, 38, 15, owned ? UIStyle.Gold : UIStyle.TextSub, TextAnchor.MiddleLeft, true);
                     MakeText($"{ElementRules.Name(sp.Element)} · {sp.MaxStage}阶\n{(sp.IsVariant ? "奇遇异种" : (sp.PackId != "base" ? "赛季限定" : "原生氏族"))}",
                         cell.transform, 84, 38, 114, 42, 12, ElemTextColor(sp.Element), TextAnchor.MiddleLeft);
-                    MakeText(string.Join("→", sp.StageNames), cell.transform, 6, 4, 192, 26, 11, UIStyle.TextSub, TextAnchor.MiddleCenter);
+                    MakeText(string.Join("→", sp.StageNames), cell.transform, 6, 4, 192, 26, 12, UIStyle.TextSub, TextAnchor.MiddleCenter);
                 }
             }
             else
@@ -903,10 +903,10 @@ namespace XingXian.Game
                     avi.preserveAspect = true;
 
                     string bBadge = mon.IsBossSpecies ? "☠首领 " : "👾魔物 ";
-                    MakeText(bBadge + mon.GetName(1), cell.transform, 8, 84, 188, 24, 15, mon.IsBossSpecies ? UIStyle.Danger : UIStyle.Gold, TextAnchor.MiddleCenter, true);
-                    MakeText($"{mon.ClanName} · {ElementRules.Name(mon.Element)}", cell.transform, 8, 62, 188, 20, 12, ElemTextColor(mon.Element), TextAnchor.MiddleCenter, true);
+                    MakeText(bBadge + mon.GetName(1), cell.transform, 8, 84, 188, 24, 16, mon.IsBossSpecies ? UIStyle.Danger : UIStyle.Gold, TextAnchor.MiddleCenter, true);
+                    MakeText($"{mon.ClanName} · {ElementRules.Name(mon.Element)}", cell.transform, 8, 62, 188, 20, 13, ElemTextColor(mon.Element), TextAnchor.MiddleCenter, true);
                     var sk = mon.Skills[0];
-                    MakeText($"特技《{sk.Name}》：{sk.Desc}", cell.transform, 8, 6, 188, 54, 11, UIStyle.TextSub, TextAnchor.UpperLeft);
+                    MakeText($"特技《{sk.Name}》：{sk.Desc}", cell.transform, 8, 6, 188, 54, 12, UIStyle.TextSub, TextAnchor.UpperLeft);
                 }
             }
 
@@ -936,7 +936,7 @@ namespace XingXian.Game
             float encY = topY - 84;
             MakeSolidBox(currentScreen.transform, 12, encY, 696, 78, new Color(0.24f, 0.15f, 0.42f, 0.96f));
             MakeText($"{enc.Title}   [{enc.RewardHint}]", currentScreen.transform, 24, encY + 46, 672, 26, 18, new Color(1f, 0.88f, 0.35f), TextAnchor.MiddleLeft, true);
-            MakeText(enc.RuleDesc, currentScreen.transform, 24, encY + 6, 672, 38, 13, UIStyle.TextMain, TextAnchor.MiddleLeft);
+            MakeText(enc.RuleDesc, currentScreen.transform, 24, encY + 6, 672, 38, 14, UIStyle.TextMain, TextAnchor.MiddleLeft);
 
             // ---- 6×4 战术地形棋盘（铺设实景战场底图，左 0..2 我方摆棋区 | 右 3..5 反派魔物与乱入精灵明牌预告区） ----
             float boardH = 384f;
@@ -985,6 +985,28 @@ namespace XingXian.Game
                         : (isLeft ? new Color(0.45f, 0.76f, 1f, 0.45f) : new Color(1f, 0.48f, 0.54f, 0.42f));
                     rfImg.raycastTarget = false;
 
+                    // 选中格金色脉动高亮 / 空位蓝色「可站位」呼吸提示
+                    if (mySp != null && mySp == gc.SelectedPrepSpirit)
+                    {
+                        var selGlow = NewUIObject("SelGlow", runeFrame.transform);
+                        Stretch(selGlow);
+                        var sg = selGlow.AddComponent<Image>();
+                        sg.sprite = UIStyle.Glow();
+                        sg.color = new Color(1f, 0.88f, 0.35f, 0.50f);
+                        sg.raycastTarget = false;
+                        selGlow.AddComponent<PulseScale>().Amp = 0.07f;
+                    }
+                    else if (isLeft && mySp == null && gc.SelectedPrepSpirit != null)
+                    {
+                        var hint = NewUIObject("PlaceHint", runeFrame.transform);
+                        Stretch(hint);
+                        var hi = hint.AddComponent<Image>();
+                        hi.sprite = UIStyle.Glow();
+                        hi.color = new Color(0.42f, 0.80f, 1f, 0.26f);
+                        hi.raycastTarget = false;
+                        hint.AddComponent<PulseScale>().Amp = 0.05f;
+                    }
+
                     if (isLeft)
                     {
                         var btn = cellImg.gameObject.AddComponent<Button>();
@@ -993,7 +1015,7 @@ namespace XingXian.Game
                     }
 
                     if (tile != TerrainType.Normal)
-                        MakeText(TerrainRules.Name(tile), cellImg.transform, 4, cellH - 19, cellW - 8, 17, 11, BattleView.TerrainVisualColor(tile), TextAnchor.MiddleLeft, true);
+                        MakeText(TerrainRules.Name(tile), cellImg.transform, 4, cellH - 19, cellW - 8, 17, 12, BattleView.TerrainVisualColor(tile), TextAnchor.MiddleLeft, true);
 
                     if (mySp != null)
                     {
@@ -1012,7 +1034,7 @@ namespace XingXian.Game
 
             // 羁绊与地形提示行
             string synStr = BoonDB.DescribeTeamSynergy(exp.GetDeployed(), out _, out _, out _);
-            MakeText(synStr, currentScreen.transform, 18, boardY - 26, 684, 24, 14, UIStyle.Gold, TextAnchor.MiddleCenter, true);
+            MakeText(synStr, currentScreen.transform, 18, boardY - 26, 684, 24, 15, UIStyle.Gold, TextAnchor.MiddleCenter, true);
 
             // ---- 随队小队切换 & 临场 3选1 切招面板 ----
             float prepPanelY = 108f;
@@ -1032,8 +1054,8 @@ namespace XingXian.Game
                 mBtn.targetGraphic = mb;
                 mBtn.onClick.AddListener(() => gc.SelectPrepSquadMember(m));
 
-                MakeText($"{m.DisplayName}", mb.transform, 6, 30, 118, 22, 13, sel ? UIStyle.Gold : UIStyle.TextMain, TextAnchor.MiddleLeft, true);
-                MakeText($"HP {(m.HpPct * 100):F0}%", mb.transform, 6, 6, 62, 20, 12, m.HpPct < 0.4f ? UIStyle.Danger : UIStyle.HpGreen, TextAnchor.MiddleLeft, true);
+                MakeText($"{m.DisplayName}", mb.transform, 6, 30, 118, 22, 14, sel ? UIStyle.Gold : UIStyle.TextMain, TextAnchor.MiddleLeft, true);
+                MakeText($"HP {(m.HpPct * 100):F0}%", mb.transform, 6, 6, 62, 20, 13, m.HpPct < 0.4f ? UIStyle.Danger : UIStyle.HpGreen, TextAnchor.MiddleLeft, true);
                 MakeButton(m.Deployed ? "场上" : "替补", mb.transform, 70, 6, 54, 22, () => gc.TogglePrepDeploy(m), gold: m.Deployed, fontSize: 11);
             }
 
@@ -1061,9 +1083,9 @@ namespace XingXian.Game
                         b.targetGraphic = sb;
                         b.onClick.AddListener(() => gc.DoSelectSkill(pCur, idx));
                     }
-                    MakeText($"{(active ? "★携带：" : "")}{sk.Name} [{sk.StyleTag}]", sb.transform, 8, skH - 26, 202, 22, 14,
+                    MakeText($"{(active ? "★携带：" : "")}{sk.Name} [{sk.StyleTag}]", sb.transform, 8, skH - 26, 202, 22, 15,
                         active ? UIStyle.Gold : (unlocked ? UIStyle.TextMain : UIStyle.TextSub), TextAnchor.MiddleLeft, true);
-                    MakeText(unlocked ? sk.Desc : $"需进化至 {sk.UnlockStage} 阶解锁", sb.transform, 8, 4, 202, skH - 30, 11, UIStyle.TextSub, TextAnchor.UpperLeft);
+                    MakeText(unlocked ? sk.Desc : $"需进化至 {sk.UnlockStage} 阶解锁", sb.transform, 8, 4, 202, skH - 30, 12, UIStyle.TextSub, TextAnchor.UpperLeft);
                 }
             }
 
@@ -1122,7 +1144,7 @@ namespace XingXian.Game
             string initToast = !string.IsNullOrEmpty(gc.LiveBattleToast)
                 ? gc.LiveBattleToast
                 : (enc != null ? $"{enc.Title} — {enc.RuleDesc}" : "战斗进行中！");
-            liveToastText = MakeText(initToast, currentScreen.transform, 28, topY + 10, 664, 30, 13, new Color(0.75f, 0.95f, 1f), TextAnchor.MiddleLeft, true);
+            liveToastText = MakeText(initToast, currentScreen.transform, 28, topY + 10, 664, 30, 14, new Color(0.75f, 0.95f, 1f), TextAnchor.MiddleLeft, true);
 
             // 2. 底部实时交互决策栏：投掷捕捉胶囊 & 紧急撤退保命
             float botY = 10f;
@@ -1189,9 +1211,9 @@ namespace XingXian.Game
                         float tw = Mathf.Max(40f, cw - tx - 6f);
                         string badge = fu.IsCapturable ? "🐾野生" : (fu.IsBoss ? "☠首领" : "👾");
                         Color nameCol = fu.IsCapturable ? UIStyle.HpGreen : (fu.IsBoss ? UIStyle.Gold : UIStyle.TextMain);
-                        MakeText($"{badge}{fu.Source.DisplayName}", card.transform, tx, ch - 22f, tw, 18f, 11, nameCol, TextAnchor.MiddleLeft, true);
+                        MakeText($"{badge}{fu.Source.DisplayName}", card.transform, tx, ch - 22f, tw, 18f, 12, nameCol, TextAnchor.MiddleLeft, true);
 
-                        var subTxt = MakeText($"Lv.{fu.Source.Level}", card.transform, tx, ch - 38f, tw, 15f, 10, UIStyle.TextSub, TextAnchor.MiddleLeft);
+                        var subTxt = MakeText($"Lv.{fu.Source.Level}", card.transform, tx, ch - 38f, tw, 15f, 11, UIStyle.TextSub, TextAnchor.MiddleLeft);
 
                         MakeSolidBox(card.transform, tx, 6f, tw, 7f, new Color(0.03f, 0.04f, 0.10f, 0.95f));
                         var hpFill = MakeSolidBox(card.transform, tx, 6f, tw, 7f, fu.IsCapturable ? UIStyle.HpGreen : UIStyle.EnemyRed);
@@ -1255,7 +1277,7 @@ namespace XingXian.Game
 
                     float barW = cw - 16f;
                     // 实时血条 + 数值
-                    var hpTxt = MakeText($"HP {au.Hp:F0}/{au.MaxHp:F0}", card.transform, 8f, 25f, barW, 15f, 10, UIStyle.HpGreen, TextAnchor.MiddleLeft, true);
+                    var hpTxt = MakeText($"HP {au.Hp:F0}/{au.MaxHp:F0}", card.transform, 8f, 25f, barW, 15f, 11, UIStyle.HpGreen, TextAnchor.MiddleLeft, true);
                     MakeSolidBox(card.transform, 8f, 16f, barW, 8f, new Color(0.03f, 0.05f, 0.12f, 0.96f));
                     var hpFill = MakeSolidBox(card.transform, 8f, 16f, barW, 8f, UIStyle.HpGreen);
 
@@ -1393,7 +1415,7 @@ namespace XingXian.Game
                 foreach (var u in gc.LastOutcome.Roster)
                     if (u.Team == 0 && !u.IsClone && u.Source != null)
                         rep += $"{u.Source.DisplayName}({u.TotalDamage:F0}伤/{u.Kills}杀/余血{(u.Source.HpPct * 100):F0}%)  ";
-                MakeText(rep, currentScreen.transform, 24, RH - 204, 672, 36, 14, UIStyle.TextSub, TextAnchor.MiddleCenter);
+                MakeText(rep, currentScreen.transform, 24, RH - 204, 672, 36, 15, UIStyle.TextSub, TextAnchor.MiddleCenter);
             }
 
             MakeText("选择一项【远征星魂祝福】继续深入下一关（或直接见好就收安全撤离）：",

@@ -30,7 +30,7 @@ namespace XingXian.EditorTools
                 scenes = new[] { "Assets/Scenes/Main.unity" },
                 locationPathName = "/Users/mac/Desktop/星弦远征.app",
                 target = BuildTarget.StandaloneOSX,
-                options = BuildOptions.Development,
+                options = BuildOptions.None, // 正式包：去掉 Development Build 水印与调试开销
             };
             var report = BuildPipeline.BuildPlayer(opts);
             Debug.Log($"[BUILD] result={report.summary.result} errors={report.summary.totalErrors}");
