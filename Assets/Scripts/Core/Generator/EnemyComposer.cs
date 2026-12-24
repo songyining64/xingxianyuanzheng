@@ -21,6 +21,8 @@ namespace XingXian.Core
         public int StageIndex;     // 1 ~ 5（一次远征共 5 关随机组合，第 5 关为星域领主 Boss）
         public int TierDifficulty; // 远征难度阶数（1=初探荒星, 2=精英裂隙, 3=神话深渊）
         public string StageTitle;
+        public string MapKey = "map_forest";     // 实景手绘战场地图（map_forest / map_ice / map_volcano / map_void）
+        public string FactionName = "荒星裂殖虫群"; // 本关驻守反派势力名称
         public TerrainType[,] Grid = new TerrainType[6, 4]; // 6列×4行 战术地形棋盘
         public EncounterType Encounter;
         public List<EnemySpawn> Enemies = new List<EnemySpawn>();
@@ -36,28 +38,37 @@ namespace XingXian.Core
         readonly Random rng;
         public StageComposer(int seed) => rng = new Random(seed);
 
-        static readonly string[] ZoneThemes =
+        struct BiomePreset
         {
-            "炽炎熔谷", "极光冰渊", "风暴浮岛", "翡翠龙巢", "圣辉遗迹", "暗夜星墟"
-        };
+            public string ZoneName;
+            public string MapKey;
+            public string FactionName;
+            public int[] Minions;
+            public int BossId;
+        }
 
-        static readonly string[] SquadThemes =
+        static readonly BiomePreset[] Biomes =
         {
-            "狂爪突袭群", "棱晶重装阵", "苍穹轰炸队", "暗影猎杀团", "古龙咆哮卫", "王庭裁决军"
+            new BiomePreset { ZoneName = "翡翠古遗迹", MapKey = "map_forest",  FactionName = "荒星裂殖虫群", Minions = new[] { 204, 205, 201 }, BossId = 206 },
+            new BiomePreset { ZoneName = "极光霜月渊", MapKey = "map_ice",     FactionName = "星渊暗蚀军团", Minions = new[] { 208, 207, 202 }, BossId = 203 },
+            new BiomePreset { ZoneName = "炽炎熔岩谷", MapKey = "map_volcano", FactionName = "熔岩裂殖兽潮", Minions = new[] { 205, 204, 208 }, BossId = 209 },
+            new BiomePreset { ZoneName = "暗夜星墟坛", MapKey = "map_void",    FactionName = "暗星机械帝国", Minions = new[] { 201, 202, 207 }, BossId = 203 },
         };
 
         public StageConfig ComposeStage(int stageIndex, int difficultyTier, List<SavedSpirit> fallenPool)
         {
             bool isBossStage = stageIndex >= 5;
+            var biome = Biomes[rng.Next(Biomes.Length)];
             var cfg = new StageConfig
             {
                 StageIndex = stageIndex,
                 TierDifficulty = Math.Max(1, difficultyTier),
+                MapKey = biome.MapKey,
+                FactionName = biome.FactionName,
             };
 
-            string zone = ZoneThemes[rng.Next(ZoneThemes.Length)];
-            string squad = isBossStage ? "星域霸主禁卫" : SquadThemes[rng.Next(SquadThemes.Length)];
-            cfg.StageTitle = $"第 {stageIndex}/5 关 · {zone}【{squad}】";
+            string squad = isBossStage ? $"{biome.FactionName}·统帅禁卫" : biome.FactionName;
+            cfg.StageTitle = $"第 {stageIndex}/5 关 · {biome.ZoneName}【{squad}】";
 
             // 1. 随机组合 6×4 战术地形棋盘（左 0..2 我方布阵区保证有丰富战术地形格！）
             RollTerrainGrid(cfg.Grid);
@@ -70,8 +81,8 @@ namespace XingXian.Core
                 cfg.Grid[rng.Next(1, 3), rng.Next(0, 4)] = TerrainType.RelicChest;
             }
 
-            // 3. 随机组合敌方阵容与站位（右半区 GridX: 3..5, GridY: 0..3）
-            ComposeEnemies(cfg, isBossStage, fallenPool);
+            // 3. 随机组合反派魔物军团 + 奇遇野生可捕捉精灵（右半区 GridX: 3..5, GridY: 0..3）
+            ComposeEnemies(cfg, biome, isBossStage, fallenPool);
 
             // 4. 探索培养资源奖励计算
             int mult = cfg.TierDifficulty;
@@ -141,37 +152,34 @@ namespace XingXian.Core
             return all[rng.Next(all.Length)];
         }
 
-        void ComposeEnemies(StageConfig cfg, bool isBoss, List<SavedSpirit> fallenPool)
+        void ComposeEnemies(StageConfig cfg, BiomePreset biome, bool isBoss, List<SavedSpirit> fallenPool)
         {
             var occupied = new HashSet<int>();
             int baseLv = (cfg.TierDifficulty - 1) * 5 + cfg.StageIndex * 2 - 1;
             baseLv = Math.Max(1, baseLv);
 
-            int enemyCount = isBoss ? 3 : (cfg.StageIndex <= 2 ? 2 + rng.Next(2) : 3 + rng.Next(2));
-            enemyCount = Math.Min(5, enemyCount);
+            int enemyCount = isBoss ? 2 : (cfg.StageIndex <= 2 ? 2 + rng.Next(2) : 3 + rng.Next(2));
+            enemyCount = Math.Min(4, enemyCount);
 
             if (isBoss)
             {
-                // 镇守神兽 Boss（3阶完全体！）
-                int bossSp = 1 + rng.Next(GameDB.AllSpecies.Length);
-                var boss = SpiritFactory.CreateSpirit(rng, bossSp, baseLv + 3, evoStage: 3);
-                boss.SelectedSkillIndex = 2; // 携带3阶终极必杀！
+                // 镇守星域的反派巨型首领 Boss（棱晶歼灭主脑 / 蚀星母巢主宰 / 裂渊棘甲魔龙）
+                var boss = SpiritFactory.CreateMonster(rng, biome.BossId, baseLv + 3, isBoss: true);
                 PlaceEnemy(cfg, occupied, boss, preferredX: 4, isBoss: true, capturable: false);
             }
 
+            int[] allMinionPool = { 201, 202, 204, 205, 207, 208 };
             for (int i = 0; i < enemyCount; i++)
             {
-                int spId = 1 + rng.Next(6); // 常规氏族
-                if (cfg.TierDifficulty >= 2 || cfg.StageIndex >= 3)
-                    spId = 1 + rng.Next(GameDB.AllSpecies.Length);
+                int monId = (rng.NextDouble() < 0.75)
+                    ? biome.Minions[rng.Next(biome.Minions.Length)]
+                    : allMinionPool[rng.Next(allMinionPool.Length)];
                 int lv = Math.Max(1, baseLv + rng.Next(-1, 2));
-                int evo = lv >= 10 ? 3 : (lv >= 5 ? 2 : 1);
-                var enemy = SpiritFactory.CreateSpirit(rng, spId, lv, evo);
-                enemy.SelectedSkillIndex = rng.Next(evo); // 随机携带已解锁的3选1技能之一
+                var enemy = SpiritFactory.CreateMonster(rng, monId, lv, isBoss: false);
                 PlaceEnemy(cfg, occupied, enemy, preferredX: enemy.Species.Range > 80 ? 5 : 3, isBoss: false, capturable: false);
             }
 
-            // 奇遇附加特殊战场单位！
+            // 奇遇附加特殊战场单位：可捕捉的稀有野生精灵 / 失落旧宠！（与反派怪物形成鲜明区分！）
             if (cfg.Encounter == EncounterType.WildRookieIntrusion)
             {
                 // 优先刷出稀有异种幼灵(7..12)或常规幼灵(1..6)供玩家丢胶囊捕捉！

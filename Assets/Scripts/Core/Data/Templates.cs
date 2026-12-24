@@ -22,11 +22,14 @@ namespace XingXian.Core
 
     public class SpeciesTemplate
     {
-        public int SpeciesId;           // 1~12（6大原生王牌氏族 + 6大稀有异种血脉）
+        public int SpeciesId;           // 1~12（可收集精灵）, 101+（赛季精灵）, 201+（反派魔物与帝国机甲）
         public BodyType Body;
         public ElementType Element;
         public bool IsVariant;          // true = 稀有异种血脉（奇遇乱入可抓！）
-        public string[] StageNames;     // 进化阶数可变：2阶或3阶均可
+        public bool IsMonster;          // true = 反派魔物/帝国机甲/关底巨兽（不可捕捉，拥有独立原画与魔物技能）
+        public bool IsBossSpecies;      // true = 镇守星域的巨型首领 Boss
+        public string CustomArtPath;    // 指定独立立绘资源路径（如 "Art/Monsters/mon_201_ufo"）
+        public string[] StageNames;     // 进化阶数可变：2阶或3阶均可（魔物固定为1阶）
         public AcquireType Acquire = AcquireType.Wild;
         public int StartStage = 1;      // 付费直购精灵直接以最终形态入库（只跳过养成，不额外加数值）
         public string PackId = "base";  // 所属内容包
@@ -315,12 +318,132 @@ namespace XingXian.Core
             },
         };
 
+        // ============ 三大反派魔物势力与星域首领图鉴（9种独立反派单位，区别于玩家可收集精灵！） ============
+        public static readonly SpeciesTemplate[] AllMonsters =
+        {
+            // 【势力一：暗星机械帝国】
+            new SpeciesTemplate
+            {
+                SpeciesId = 201, Body = BodyType.Feather, Element = ElementType.Thunder, IsMonster = true,
+                CustomArtPath = "Art/Monsters/mon_201_ufo",
+                StageNames = new[] { "帝国斥候飞碟" },
+                ClanName = "暗星机械帝国", Lore = "暗星帝国量产的高机动侦察浮游炮，搭载高频脉冲激光阵列与干扰力场。",
+                BaseHp = 470f, BaseAtk = 58f, AtkSpeed = 1.25f, MoveSpeed = 105f, Range = 128f,
+                Skills = new[]
+                {
+                    new SignatureSkill("mon_laser_sweep", "脉冲贯穿射束", 1, "激光禁疗", "发射高压脉冲激光贯穿目标直线(175%雷伤)，施加3.5秒重伤禁疗与减速", 1.75f),
+                }
+            },
+            new SpeciesTemplate
+            {
+                SpeciesId = 202, Body = BodyType.Aurora, Element = ElementType.Shadow, IsMonster = true,
+                CustomArtPath = "Art/Monsters/mon_202_mech",
+                StageNames = new[] { "暗星突击机兵" },
+                ClanName = "暗星机械帝国", Lore = "装备紫晶反应堆与臂载等离子重炮的帝国制式战斗机甲，火力凶猛且自带能量屏障。",
+                BaseHp = 580f, BaseAtk = 64f, AtkSpeed = 1.08f, MoveSpeed = 84f, Range = 110f,
+                Skills = new[]
+                {
+                    new SignatureSkill("mon_plasma_barrage", "过载等离子炮", 1, "护盾轰炸", "展开22%能量护盾，向目标区域倾泻过载等离子重弹(范围180%暗影爆炸伤害)", 1.80f),
+                }
+            },
+            new SpeciesTemplate
+            {
+                SpeciesId = 203, Body = BodyType.Boulder, Element = ElementType.Thunder, IsMonster = true, IsBossSpecies = true,
+                CustomArtPath = "Art/Monsters/mon_203_mech_boss",
+                StageNames = new[] { "棱晶歼灭主脑" },
+                ClanName = "暗星机械帝国·统帅", Lore = "镇守暗星前哨的巨型蛛型歼灭母舰，赤红棱晶主脑可引导毁灭性的轨道激光齐射。",
+                BaseHp = 980f, BaseAtk = 72f, AtkSpeed = 0.95f, MoveSpeed = 62f, Range = 125f,
+                Skills = new[]
+                {
+                    new SignatureSkill("mon_orbital_strike", "轨道歼灭齐射", 1, "全屏激光", "充能展开30%主脑护盾，引导轨道激光齐射全场我方精灵(全体185%雷暴伤害+麻痹减速)！", 1.85f),
+                }
+            },
+
+            // 【势力二：荒星裂殖虫群】
+            new SpeciesTemplate
+            {
+                SpeciesId = 204, Body = BodyType.Boulder, Element = ElementType.Nature, IsMonster = true,
+                CustomArtPath = "Art/Monsters/mon_204_crawler",
+                StageNames = new[] { "蚀星镰甲虫" },
+                ClanName = "荒星裂殖虫群", Lore = "成群啃食星脉矿石的甲壳异虫，双镰分泌能够溶解护甲的强酸毒液。",
+                BaseHp = 660f, BaseAtk = 54f, AtkSpeed = 0.96f, MoveSpeed = 82f, Range = 38f,
+                Skills = new[]
+                {
+                    new SignatureSkill("mon_acid_carapace", "腐蚀毒囊爆", 1, "甲壳毒雾", "硬化甲壳获得28%生命护盾，并向周围喷溅强酸毒雾(145%伤害+持续蚀血剧毒)", 1.45f),
+                }
+            },
+            new SpeciesTemplate
+            {
+                SpeciesId = 205, Body = BodyType.Claw, Element = ElementType.Fire, IsMonster = true,
+                CustomArtPath = "Art/Monsters/mon_205_raptor",
+                StageNames = new[] { "赤鳞恐颚兽" },
+                ClanName = "荒星裂殖虫群", Lore = "荒星熔岩地带顶端的掠食凶兽，嗜血狂暴，巨颚一击便可咬碎重甲。",
+                BaseHp = 590f, BaseAtk = 66f, AtkSpeed = 1.12f, MoveSpeed = 102f, Range = 40f,
+                Skills = new[]
+                {
+                    new SignatureSkill("mon_frenzy_bite", "狂暴撕咬冲锋", 1, "破甲噬血", "凶猛扑咬撕裂目标护甲4秒(205%火属性物伤)，并汲取伤害45%回复自身生命", 2.05f),
+                }
+            },
+            new SpeciesTemplate
+            {
+                SpeciesId = 206, Body = BodyType.Behemoth, Element = ElementType.Nature, IsMonster = true, IsBossSpecies = true,
+                CustomArtPath = "Art/Monsters/mon_206_hive_boss",
+                StageNames = new[] { "蚀星母巢主宰" },
+                ClanName = "荒星裂殖虫群·母皇", Lore = "统御亿万裂殖异虫的巨型活体母巢，每一次脉动都会释放遮天蔽日的蚀星毒潮。",
+                BaseHp = 1040f, BaseAtk = 68f, AtkSpeed = 0.90f, MoveSpeed = 58f, Range = 92f,
+                Skills = new[]
+                {
+                    new SignatureSkill("mon_hive_spore", "母巢蚀星毒潮", 1, "全场毒潮", "喷发席卷全场的剧毒孢子狂潮(全体165%森系伤害+剧毒蚀血)，并为所有敌军回复15%生命！", 1.65f),
+                }
+            },
+
+            // 【势力三：星渊暗蚀军团】
+            new SpeciesTemplate
+            {
+                SpeciesId = 207, Body = BodyType.Phantom, Element = ElementType.Shadow, IsMonster = true,
+                CustomArtPath = "Art/Monsters/mon_207_wraith",
+                StageNames = new[] { "虚空噬魂魔" },
+                ClanName = "星渊暗蚀军团", Lore = "从星渊裂缝渗出的纯粹暗影魔物，专以生灵的战意与怒气为食。",
+                BaseHp = 500f, BaseAtk = 65f, AtkSpeed = 1.18f, MoveSpeed = 114f, Range = 42f,
+                Skills = new[]
+                {
+                    new SignatureSkill("mon_void_drain", "虚空窃怒闪", 1, "闪现吸怒", "闪现突袭敌方后排造成190%暗影伤害，并强行抽取目标26点怒气充入自身！", 1.90f),
+                }
+            },
+            new SpeciesTemplate
+            {
+                SpeciesId = 208, Body = BodyType.Boulder, Element = ElementType.Ice, IsMonster = true,
+                CustomArtPath = "Art/Monsters/mon_208_darkguard",
+                StageNames = new[] { "暗渊黑甲禁卫" },
+                ClanName = "星渊暗蚀军团", Lore = "被深渊意志侵蚀的古代重甲铁卫，手持黑曜塔盾与寒渊断剑死守防线。",
+                BaseHp = 760f, BaseAtk = 56f, AtkSpeed = 0.84f, MoveSpeed = 64f, Range = 40f,
+                Skills = new[]
+                {
+                    new SignatureSkill("mon_abyss_bulwark", "黑铁震地斩", 1, "重盾震晕", "高举暗渊重盾获得38%护盾并嘲讽周围，挥剑震地造成150%冰暗伤害并眩晕1.2秒", 1.50f),
+                }
+            },
+            new SpeciesTemplate
+            {
+                SpeciesId = 209, Body = BodyType.Behemoth, Element = ElementType.Fire, IsMonster = true, IsBossSpecies = true,
+                CustomArtPath = "Art/Monsters/mon_209_wyrm_boss",
+                StageNames = new[] { "裂渊棘甲魔龙" },
+                ClanName = "星渊暗蚀军团·古魔", Lore = "盘踞在星渊最深处的棘甲古魔龙，浑身流淌着毁灭星辰的深渊暗焰。",
+                BaseHp = 1080f, BaseAtk = 76f, AtkSpeed = 0.92f, MoveSpeed = 68f, Range = 64f,
+                Skills = new[]
+                {
+                    new SignatureSkill("mon_wyrm_cataclysm", "裂渊魔龙灭世息", 1, "毁天暗焰", "咆哮喷吐横扫整片战场的深渊龙焰(全体205%烈焰重创+全体破甲4秒+灼烧)！", 2.05f),
+                }
+            },
+        };
+
         public static SpeciesTemplate GetSpecies(int speciesId)
         {
             var extra = ContentRegistry.FindSpecies(speciesId);
             if (extra != null) return extra;
             foreach (var s in AllSpecies)
                 if (s.SpeciesId == speciesId) return s;
+            foreach (var m in AllMonsters)
+                if (m.SpeciesId == speciesId) return m;
             return AllSpecies[0];
         }
 

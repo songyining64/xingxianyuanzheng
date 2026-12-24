@@ -176,6 +176,69 @@ class Program
             ContentRegistry.Register(Season1Pack.Build());
         }
 
+        Console.WriteLine("[8] 反派魔物军团 / 野生精灵区分 / 地图与CC0特效资源完整性");
+        {
+            Check("9种独立反派魔物与首领全部注册", GameDB.AllMonsters.Length == 9);
+            var collectible = ContentRegistry.AllSpeciesIncludingPacks();
+            Check("可收集精灵图鉴不包含反派魔物", !collectible.Exists(x => x.IsMonster));
+
+            bool allMonArt = true;
+            foreach (var m in GameDB.AllMonsters)
+            {
+                string p = System.IO.Path.Combine("..", "Assets", "Resources", m.CustomArtPath + ".png");
+                if (!System.IO.File.Exists(p)) { Console.WriteLine("缺失魔物贴图: " + p); allMonArt = false; }
+            }
+            Check("9张反派魔物与Boss高清立绘PNG全部就绪", allMonArt);
+
+            string[] maps = { "map_forest", "map_ice", "map_volcano", "map_void" };
+            bool allMaps = true;
+            foreach (var mk in maps)
+                if (!System.IO.File.Exists(System.IO.Path.Combine("..", "Assets", "Resources", "Art", "Maps", mk + ".png")))
+                    allMaps = false;
+            Check("4张1024×768实景手绘战场地图PNG全部就绪", allMaps);
+
+            var compM = new StageComposer(888);
+            bool regularAllMonsters = true;
+            bool wildAllSpirits = true;
+            bool bossAllBossMonster = true;
+            int wildCount = 0;
+            for (int k = 0; k < 60; k++)
+            {
+                int stgIdx = (k % 5) + 1;
+                var stg = compM.ComposeStage(stgIdx, 1 + (k % 3), null);
+                foreach (var es in stg.Enemies)
+                {
+                    if (es.IsCapturable)
+                    {
+                        wildCount++;
+                        if (es.Spirit.Species.IsMonster) wildAllSpirits = false;
+                    }
+                    else
+                    {
+                        if (!es.Spirit.Species.IsMonster) regularAllMonsters = false;
+                        if (stgIdx == 5 && es.IsBoss && !es.Spirit.Species.IsBossSpecies) bossAllBossMonster = false;
+                    }
+                }
+            }
+            Check("常规敌军100%来自反派魔物军团（不再克隆玩家精灵）", regularAllMonsters);
+            Check("关底Boss 100%为巨型反派首领", bossAllBossMonster);
+            Check($"奇遇乱入可抓目标100%为可收集精灵 (触发{wildCount}次)", wildCount > 0 && wildAllSpirits);
+
+            // 逐一触发全部 9 种反派魔物专属必杀技，确保零异常
+            bool monSkillsOk = true;
+            foreach (var m in GameDB.AllMonsters)
+            {
+                var r = new Random(m.SpeciesId);
+                var ally = SpiritFactory.CreateSpirit(r, 3, 12, 3); ally.GridX = 2; ally.GridY = 1;
+                var mon = SpiritFactory.CreateMonster(r, m.SpeciesId, 10, m.IsBossSpecies); mon.GridX = 3; mon.GridY = 1;
+                var stg = new StageConfig { Encounter = EncounterType.RageStorm, MapKey = "map_void" };
+                stg.Enemies.Add(new EnemySpawn { Spirit = mon, GridX = 3, GridY = 1, IsBoss = m.IsBossSpecies });
+                var res = new BattleSimulator(900 + m.SpeciesId).SimulateFull(new List<SavedSpirit> { ally }, stg);
+                if (res == null || res.Roster.Count < 2) monSkillsOk = false;
+            }
+            Check("9种反派魔物与首领专属技能全部正常释放结算", monSkillsOk);
+        }
+
         Console.WriteLine(fails == 0 ? "\n全部通过" : $"\n失败 {fails} 项");
         Environment.Exit(fails == 0 ? 0 : 1);
     }

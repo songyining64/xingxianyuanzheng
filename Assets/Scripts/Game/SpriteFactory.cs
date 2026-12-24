@@ -158,6 +158,23 @@ namespace XingXian.Game
             string key = $"{speciesId}_{evoStage}_{isShiny}";
             if (Cache.TryGetValue(key, out var cached)) return cached;
 
+            // 反派魔物 / 拥有独立定制原画的单位：直接原尺寸高清加载，不混用玩家精灵母版换色！
+            if (!string.IsNullOrEmpty(sp.CustomArtPath))
+            {
+                if (TryGetRawPixels(sp.CustomArtPath, out var monPix, out int mw, out int mh))
+                {
+                    var mTex = new Texture2D(mw, mh, TextureFormat.RGBA32, false);
+                    mTex.SetPixels(monPix);
+                    mTex.filterMode = FilterMode.Bilinear;
+                    mTex.wrapMode = TextureWrapMode.Clamp;
+                    mTex.Apply();
+                    float mPpu = mw * (sp.IsBossSpecies ? 0.90f : 1.0f);
+                    var mSprite = Sprite.Create(mTex, new Rect(0, 0, mw, mh), new Vector2(0.5f, 0.46f), mPpu);
+                    Cache[key] = mSprite;
+                    return mSprite;
+                }
+            }
+
             string resPath = ResolveResourcePath(sp.Body, evoStage, out bool fallbackStage);
             if (!TryGetRawPixels(resPath, out var srcPixels, out int w, out int h))
             {

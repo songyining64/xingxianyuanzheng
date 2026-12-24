@@ -16,11 +16,29 @@ namespace XingXian.Game
         GameObject currentScreen;
         int lastScreenW, lastScreenH;
         int rosterPage;
+        bool dexShowMonsters;
 
         // 实时战斗界面动态刷新的控件引用
+        class LiveUnitHudRefs
+        {
+            public int UnitId;
+            public SavedSpirit Source;
+            public RectTransform HpFill;
+            public Image HpFillImg;
+            public Text HpText;
+            public RectTransform RageFill;
+            public Text SubText;
+            public Image CardBg;
+            public float BarMaxW;
+            public bool IsEnemy;
+            public bool IsCapturable;
+            public bool IsBoss;
+        }
+
         Text liveToastText;
         Text liveCapsuleBtnText;
         Image liveCapsuleBtnImg;
+        readonly List<LiveUnitHudRefs> liveHudCards = new List<LiveUnitHudRefs>();
 
         float RH => scaler != null ? scaler.referenceResolution.y : 1280f;
 
@@ -150,16 +168,21 @@ namespace XingXian.Game
             liveToastText = null;
             liveCapsuleBtnText = null;
             liveCapsuleBtnImg = null;
+            liveHudCards.Clear();
 
-            if (currentScreen != null) Destroy(currentScreen);
-            // 防御性清理：Canvas 下除星空背景外的残留旧界面根（防止上一屏透出）
+            if (currentScreen != null)
+            {
+                currentScreen.SetActive(false);
+                Destroy(currentScreen);
+            }
+            // 防御性清理：Canvas 下除星空背景外的残留旧界面根（立即隐藏并销毁，杜绝切屏残影）
             if (canvas != null)
             {
                 for (int i = canvas.transform.childCount - 1; i >= 0; i--)
                 {
                     var ch = canvas.transform.GetChild(i).gameObject;
                     if (ch.name == "Starfield") continue;
-                    Debug.Log("[UI] 清理残留界面根: " + ch.name);
+                    ch.SetActive(false);
                     Destroy(ch);
                 }
             }
@@ -816,33 +839,78 @@ namespace XingXian.Game
         void ShowDexModal()
         {
             var pf = GameController.I.Profile;
-            var all = ContentRegistry.AllSpeciesIncludingPacks();
-            var modal = MakeModalBox($"阿卡迪亚精灵图鉴 ({pf.UnlockedDex.Count}/{all.Count})", 676, 880, out var box);
+            var allSpirits = ContentRegistry.AllSpeciesIncludingPacks();
+            var allMonsters = GameDB.AllMonsters;
+            string modalTitle = dexShowMonsters
+                ? $"星域反派魔物与首领档案 ({allMonsters.Length}种)"
+                : $"阿卡迪亚精灵图鉴 ({pf.UnlockedDex.Count}/{allSpirits.Count})";
+            var modal = MakeModalBox(modalTitle, 676, 910, out var box);
 
-            for (int i = 0; i < all.Count && i < 15; i++)
+            MakeButton($"✦ 可收集精灵图鉴 ({pf.UnlockedDex.Count}/{allSpirits.Count})", box.transform, 24, 796, 306, 44, () =>
             {
-                var sp = all[i];
-                bool owned = pf.UnlockedDex.Contains(sp.SpeciesId);
-                int col = i % 3, row = i / 3;
-                float cx = 20 + col * 214;
-                float cy = 670 - row * 146;
+                dexShowMonsters = false;
+                Destroy(modal);
+                ShowDexModal();
+            }, gold: !dexShowMonsters, fontSize: 16);
 
-                var cell = MakeSolidBox(box.transform, cx, cy, 204, 136,
-                    owned ? new Color(0.14f, 0.22f, 0.46f, 0.96f) : new Color(0.07f, 0.09f, 0.20f, 0.90f));
-                var av = NewUIObject("Av", cell.transform);
-                SetRect(av, 8, 36, 74, 74);
-                var avi = av.AddComponent<Image>();
-                avi.sprite = SpriteFactory.GetBySpec(sp.SpeciesId, sp.MaxStage);
-                avi.preserveAspect = true;
-                if (!owned) avi.color = new Color(0.15f, 0.18f, 0.28f, 0.85f);
+            MakeButton($"☠ 反派魔物与首领 ({allMonsters.Length})", box.transform, 346, 796, 306, 44, () =>
+            {
+                dexShowMonsters = true;
+                Destroy(modal);
+                ShowDexModal();
+            }, gold: dexShowMonsters, danger: dexShowMonsters, fontSize: 16);
 
-                MakeText($"#{sp.SpeciesId} {sp.GetName(sp.MaxStage)}", cell.transform, 84, 84, 114, 38, 14, owned ? UIStyle.Gold : UIStyle.TextSub, TextAnchor.MiddleLeft, true);
-                MakeText($"{ElementRules.Name(sp.Element)} · {sp.MaxStage}阶\n{(sp.IsVariant ? "奇遇异种" : (sp.PackId != "base" ? "赛季限定" : "原生氏族"))}",
-                    cell.transform, 84, 40, 114, 42, 12, ElemTextColor(sp.Element), TextAnchor.MiddleLeft);
-                MakeText(string.Join("→", sp.StageNames), cell.transform, 6, 4, 192, 26, 11, UIStyle.TextSub, TextAnchor.MiddleCenter);
+            if (!dexShowMonsters)
+            {
+                for (int i = 0; i < allSpirits.Count && i < 15; i++)
+                {
+                    var sp = allSpirits[i];
+                    bool owned = pf.UnlockedDex.Contains(sp.SpeciesId);
+                    int col = i % 3, row = i / 3;
+                    float cx = 20 + col * 214;
+                    float cy = 646 - row * 144;
+
+                    var cell = MakeSolidBox(box.transform, cx, cy, 204, 134,
+                        owned ? new Color(0.14f, 0.22f, 0.46f, 0.96f) : new Color(0.07f, 0.09f, 0.20f, 0.90f));
+                    var av = NewUIObject("Av", cell.transform);
+                    SetRect(av, 8, 34, 74, 74);
+                    var avi = av.AddComponent<Image>();
+                    avi.sprite = SpriteFactory.GetBySpec(sp.SpeciesId, sp.MaxStage);
+                    avi.preserveAspect = true;
+                    if (!owned) avi.color = new Color(0.15f, 0.18f, 0.28f, 0.85f);
+
+                    MakeText($"#{sp.SpeciesId} {sp.GetName(sp.MaxStage)}", cell.transform, 84, 82, 114, 38, 14, owned ? UIStyle.Gold : UIStyle.TextSub, TextAnchor.MiddleLeft, true);
+                    MakeText($"{ElementRules.Name(sp.Element)} · {sp.MaxStage}阶\n{(sp.IsVariant ? "奇遇异种" : (sp.PackId != "base" ? "赛季限定" : "原生氏族"))}",
+                        cell.transform, 84, 38, 114, 42, 12, ElemTextColor(sp.Element), TextAnchor.MiddleLeft);
+                    MakeText(string.Join("→", sp.StageNames), cell.transform, 6, 4, 192, 26, 11, UIStyle.TextSub, TextAnchor.MiddleCenter);
+                }
+            }
+            else
+            {
+                for (int i = 0; i < allMonsters.Length && i < 9; i++)
+                {
+                    var mon = allMonsters[i];
+                    int col = i % 3, row = i / 3;
+                    float cx = 20 + col * 214;
+                    float cy = 576 - row * 226;
+
+                    var cell = MakeSolidBox(box.transform, cx, cy, 204, 214,
+                        mon.IsBossSpecies ? new Color(0.32f, 0.12f, 0.18f, 0.96f) : new Color(0.12f, 0.15f, 0.30f, 0.95f));
+                    var av = NewUIObject("MonAv", cell.transform);
+                    SetRect(av, 52, 110, 100, 94);
+                    var avi = av.AddComponent<Image>();
+                    avi.sprite = SpriteFactory.GetBySpec(mon.SpeciesId, 1);
+                    avi.preserveAspect = true;
+
+                    string bBadge = mon.IsBossSpecies ? "☠首领 " : "👾魔物 ";
+                    MakeText(bBadge + mon.GetName(1), cell.transform, 8, 84, 188, 24, 15, mon.IsBossSpecies ? UIStyle.Danger : UIStyle.Gold, TextAnchor.MiddleCenter, true);
+                    MakeText($"{mon.ClanName} · {ElementRules.Name(mon.Element)}", cell.transform, 8, 62, 188, 20, 12, ElemTextColor(mon.Element), TextAnchor.MiddleCenter, true);
+                    var sk = mon.Skills[0];
+                    MakeText($"特技《{sk.Name}》：{sk.Desc}", cell.transform, 8, 6, 188, 54, 11, UIStyle.TextSub, TextAnchor.UpperLeft);
+                }
             }
 
-            MakeButton("关  闭", box.transform, 198, 18, 280, 54, () => Destroy(modal), gold: true);
+            MakeButton("关  闭", box.transform, 198, 16, 280, 54, () => Destroy(modal), gold: true);
         }
 
         // ============ 4. 战前 6×4 战术地形棋盘排阵与临场切招页（TacticalPrep） ============
@@ -870,11 +938,19 @@ namespace XingXian.Game
             MakeText($"{enc.Title}   [{enc.RewardHint}]", currentScreen.transform, 24, encY + 46, 672, 26, 18, new Color(1f, 0.88f, 0.35f), TextAnchor.MiddleLeft, true);
             MakeText(enc.RuleDesc, currentScreen.transform, 24, encY + 6, 672, 38, 13, UIStyle.TextMain, TextAnchor.MiddleLeft);
 
-            // ---- 6×4 战术地形棋盘（左 0..2 我方点击摆棋区 | 右 3..5 敌方明牌预告区） ----
+            // ---- 6×4 战术地形棋盘（铺设实景战场底图，左 0..2 我方摆棋区 | 右 3..5 反派魔物与乱入精灵明牌预告区） ----
             float boardH = 384f;
             float boardY = encY - 12 - boardH;
-            MakePanel(currentScreen.transform, 12, boardY, 696, boardH, false);
-            MakeText("◀ 我方布阵区 (点精灵再点格子换位)          |          敌方明牌阵型 ▶",
+            var boardPanel = MakePanel(currentScreen.transform, 12, boardY, 696, boardH, false);
+
+            var mapPreviewGo = NewUIObject("PrepMapBg", boardPanel.transform);
+            SetRect(mapPreviewGo, 6, 6, 684, boardH - 36);
+            var mapPreviewImg = mapPreviewGo.AddComponent<Image>();
+            mapPreviewImg.sprite = UIStyle.BattleMap(stg.MapKey);
+            mapPreviewImg.color = new Color(0.75f, 0.80f, 0.92f, 0.42f);
+            mapPreviewImg.raycastTarget = false;
+
+            MakeText($"◀ 我方布阵区 (点精灵再点格子换位)     |     敌阵：{stg.FactionName} ▶",
                 currentScreen.transform, 20, boardY + boardH - 28, 680, 24, 13, UIStyle.TextSub, TextAnchor.MiddleCenter, true);
 
             float cellW = 108f, cellH = 82f;
@@ -888,17 +964,27 @@ namespace XingXian.Game
                     TerrainType tile = stg.Grid[gx, gy];
                     bool isLeft = gx < 3;
 
-                    Color baseCol = isLeft ? new Color(0.11f, 0.20f, 0.42f, 0.94f) : new Color(0.28f, 0.12f, 0.18f, 0.92f);
+                    Color baseCol = isLeft ? new Color(0.09f, 0.19f, 0.42f, 0.78f) : new Color(0.28f, 0.10f, 0.16f, 0.76f);
                     if (tile != TerrainType.Normal)
-                        baseCol = Color.Lerp(baseCol, BattleView.TerrainVisualColor(tile), 0.30f);
+                        baseCol = Color.Lerp(baseCol, BattleView.TerrainVisualColor(tile), 0.32f);
 
                     SavedSpirit mySp = isLeft ? exp.Squad.Find(s => s.Deployed && s.GridX == gx && s.GridY == gy) : null;
                     EnemySpawn foeSp = !isLeft ? stg.Enemies.Find(e => e.GridX == gx && e.GridY == gy) : null;
 
                     if (mySp != null && mySp == gc.SelectedPrepSpirit)
-                        baseCol = new Color(0.36f, 0.48f, 0.18f, 0.98f);
+                        baseCol = new Color(0.32f, 0.46f, 0.16f, 0.92f);
 
                     var cellImg = MakeSolidBox(currentScreen.transform, px, py, cellW, cellH, baseCol);
+                    var runeFrame = NewUIObject("RuneFrame", cellImg.transform);
+                    Stretch(runeFrame);
+                    var rfImg = runeFrame.AddComponent<Image>();
+                    rfImg.sprite = UIStyle.CellRuneBorder();
+                    rfImg.type = Image.Type.Sliced;
+                    rfImg.color = tile != TerrainType.Normal
+                        ? BattleView.TerrainVisualColor(tile)
+                        : (isLeft ? new Color(0.45f, 0.76f, 1f, 0.45f) : new Color(1f, 0.48f, 0.54f, 0.42f));
+                    rfImg.raycastTarget = false;
+
                     if (isLeft)
                     {
                         var btn = cellImg.gameObject.AddComponent<Button>();
@@ -915,8 +1001,10 @@ namespace XingXian.Game
                     }
                     else if (foeSp != null)
                     {
-                        string fTag = foeSp.IsCapturable ? (foeSp.IsRedemption ? "★旧宠救赎!" : "●可捕捉!") : (foeSp.IsBoss ? "★BOSS" : $"Lv.{foeSp.Spirit.Level}");
-                        Color fCol = foeSp.IsCapturable ? UIStyle.HpGreen : (foeSp.IsBoss ? UIStyle.Danger : UIStyle.TextSub);
+                        string fTag = foeSp.IsCapturable
+                            ? (foeSp.IsRedemption ? "★旧宠救赎!" : "🐾野生可抓!")
+                            : (foeSp.IsBoss ? "☠星域首领" : $"👾魔物Lv.{foeSp.Spirit.Level}");
+                        Color fCol = foeSp.IsCapturable ? UIStyle.HpGreen : (foeSp.IsBoss ? UIStyle.Danger : new Color(1f, 0.72f, 0.58f));
                         DrawCellUnit(cellImg.transform, foeSp.Spirit, cellW, cellH, flip: true, tag: fTag, tagCol: fCol);
                     }
                 }
@@ -1002,34 +1090,129 @@ namespace XingXian.Game
             MakeText(tag, cell, 2, 0, w - 4, 14, 10, tagCol, TextAnchor.MiddleCenter, true);
         }
 
-        // ============ 5. 实时战斗界面（含实时丢胶囊捕捉 & 紧急撤退保命） ============
+        // ============ 5. 全屏沉浸式实时战斗界面（顶部关卡奇遇横幅 + 敌方魔物威胁栏 + 4:3实景手绘战场 + 我方小队实时血怒监控 + 胶囊/撤退） ============
 
         void BuildBattle()
         {
             currentScreen = NewUIObject("Battle", canvas.transform);
             var gc = GameController.I;
+            var sim = gc.ActiveSim;
+            var stg = sim?.Stage;
+            var enc = stg != null ? GameDB.GetEncounter(stg.Encounter) : null;
+            liveHudCards.Clear();
 
-            MakePanel(currentScreen.transform, 12, RH - 68, 540, 56, true);
-            liveToastText = MakeText(gc.LiveBattleToast, currentScreen.transform, 22, RH - 64, 520, 48, 15, UIStyle.Gold, TextAnchor.MiddleLeft, true);
+            // 1. 顶部关卡与奇遇播报双层横幅（消除顶部空白，清晰展示战场主题与奇遇效果）
+            float topH = 98f;
+            float topY = RH - topH - 8f;
+            MakePanel(currentScreen.transform, 10, topY, 700, topH, true);
+
+            string stgTitle = stg != null ? stg.StageTitle : "星域遭遇战";
+            MakeText(stgTitle, currentScreen.transform, 24, topY + 54, 524, 34, 18, UIStyle.Gold, TextAnchor.MiddleLeft, true);
 
             Text speedText = null;
-            var spdBtn = MakeButton("1x 倍速", currentScreen.transform, 564, RH - 66, 144, 52, () =>
+            var spdBtn = MakeButton("1x 倍速", currentScreen.transform, 558, topY + 48, 140, 42, () =>
             {
                 BattleView.Active?.ToggleSpeed();
                 float spd = BattleView.Active?.Speed ?? 1f;
                 if (speedText != null) speedText.text = spd >= 2.9f ? "3x 倍速" : (spd >= 1.9f ? "2x 倍速" : "1x 倍速");
-            }, fontSize: 18);
+            }, fontSize: 17);
             speedText = spdBtn.GetComponentInChildren<Text>();
 
-            float areaH = 696f / (960f / 560f);
-            float regionH = RH - 200f;
-            float areaY = 114f + Mathf.Max(0, (regionH - areaH) / 2f);
+            MakeSolidBox(currentScreen.transform, 20, topY + 8, 680, 34, new Color(0.06f, 0.10f, 0.24f, 0.90f));
+            string initToast = !string.IsNullOrEmpty(gc.LiveBattleToast)
+                ? gc.LiveBattleToast
+                : (enc != null ? $"{enc.Title} — {enc.RuleDesc}" : "战斗进行中！");
+            liveToastText = MakeText(initToast, currentScreen.transform, 28, topY + 10, 664, 30, 13, new Color(0.75f, 0.95f, 1f), TextAnchor.MiddleLeft, true);
 
-            var frame = MakePanel(currentScreen.transform, 6, areaY - 6, 708, areaH + 12, false);
-            frame.color = new Color(1, 1, 1, 0.55f);
+            // 2. 底部实时交互决策栏：投掷捕捉胶囊 & 紧急撤退保命
+            float botY = 10f;
+            float botH = 88f;
+            MakePanel(currentScreen.transform, 10, botY, 700, botH, true);
+            var capBtn = MakeButton("投掷捕捉胶囊", currentScreen.transform, 22, botY + 10, 434, 68, () =>
+            {
+                bool ok = gc.TryThrowCapsuleInBattle(out Vector3 targetPos);
+                if (targetPos != Vector3.zero)
+                    BattleView.Active?.PlayCapsuleThrowEffect(targetPos, ok);
+            }, gold: true, fontSize: 19);
+            liveCapsuleBtnImg = capBtn.GetComponent<Image>();
+            liveCapsuleBtnText = capBtn.GetComponentInChildren<Text>();
+
+            MakeButton("紧急撤退保命\n(防团灭遗失!)", currentScreen.transform, 468, botY + 10, 230, 68, () => gc.EmergencyRetreatFromBattle(), danger: true, fontSize: 15);
+
+            // 3. 动态分配中部黄金空间：敌方魔物威胁栏 + 4:3 高清实景战场 + 我方出战精灵实时血怒战术栏（彻底告别上下大片留白！）
+            float midBottom = botY + botH + 8f;
+            float midTop = topY - 8f;
+            float availH = Mathf.Max(640f, midTop - midBottom);
+
+            float areaW = 696f;
+            float areaH = areaW * (810f / 1080f); // 522px 4:3 黄金比例实景视口（比旧版 406px 视野大 30%！）
+            float enemyBarH = Mathf.Clamp((availH - areaH - 18f) * 0.34f, 76f, 118f);
+            float allyBarH = Mathf.Max(112f, availH - areaH - enemyBarH - 18f);
+
+            float enemyY = midTop - enemyBarH;
+            float areaY = enemyY - 9f - areaH;
+            float allyY = midBottom;
+            allyBarH = Mathf.Max(108f, areaY - 9f - allyY);
+
+            // ---- 3A. 敌方反派军团 & 奇遇野生精灵威胁监控栏 ----
+            var foePanel = MakePanel(currentScreen.transform, 10, enemyY, 700, enemyBarH, false);
+            MakeText($"☠ 敌方阵线 · {(stg != null ? stg.FactionName : "荒星魔物")}（魔物不可捕捉，带🐾奇遇野生精灵可丢胶囊收服）",
+                foePanel.transform, 14, enemyBarH - 24, 672, 20, 12, new Color(1f, 0.72f, 0.68f), TextAnchor.MiddleLeft, true);
+
+            if (sim != null)
+            {
+                var foes = sim.AllSpawned.FindAll(u => u.Team == 1 && !u.IsClone);
+                int fCnt = Mathf.Min(5, foes.Count);
+                if (fCnt > 0)
+                {
+                    float gap = 6f;
+                    float cw = (676f - gap * (fCnt - 1)) / fCnt;
+                    float ch = enemyBarH - 30f;
+                    for (int i = 0; i < fCnt; i++)
+                    {
+                        var fu = foes[i];
+                        float cx = 12f + i * (cw + gap);
+                        Color cardCol = fu.IsCapturable
+                            ? new Color(0.10f, 0.30f, 0.22f, 0.96f)
+                            : (fu.IsBoss ? new Color(0.36f, 0.11f, 0.16f, 0.96f) : new Color(0.16f, 0.12f, 0.24f, 0.94f));
+                        var card = MakeSolidBox(foePanel.transform, cx, 4f, cw, ch, cardCol);
+
+                        float iconSz = Mathf.Min(ch - 8f, 46f);
+                        var av = NewUIObject("FoeIcon", card.transform);
+                        SetRect(av, 4f, (ch - iconSz) * 0.5f, iconSz, iconSz);
+                        av.transform.localScale = new Vector3(-1, 1, 1);
+                        var avi = av.AddComponent<Image>();
+                        avi.sprite = SpriteFactory.Get(fu.Source);
+                        avi.preserveAspect = true;
+
+                        float tx = iconSz + 8f;
+                        float tw = Mathf.Max(40f, cw - tx - 6f);
+                        string badge = fu.IsCapturable ? "🐾野生" : (fu.IsBoss ? "☠首领" : "👾");
+                        Color nameCol = fu.IsCapturable ? UIStyle.HpGreen : (fu.IsBoss ? UIStyle.Gold : UIStyle.TextMain);
+                        MakeText($"{badge}{fu.Source.DisplayName}", card.transform, tx, ch - 22f, tw, 18f, 11, nameCol, TextAnchor.MiddleLeft, true);
+
+                        var subTxt = MakeText($"Lv.{fu.Source.Level}", card.transform, tx, ch - 38f, tw, 15f, 10, UIStyle.TextSub, TextAnchor.MiddleLeft);
+
+                        MakeSolidBox(card.transform, tx, 6f, tw, 7f, new Color(0.03f, 0.04f, 0.10f, 0.95f));
+                        var hpFill = MakeSolidBox(card.transform, tx, 6f, tw, 7f, fu.IsCapturable ? UIStyle.HpGreen : UIStyle.EnemyRed);
+
+                        liveHudCards.Add(new LiveUnitHudRefs
+                        {
+                            UnitId = fu.UnitId, Source = fu.Source,
+                            HpFill = hpFill.GetComponent<RectTransform>(), HpFillImg = hpFill,
+                            SubText = subTxt, CardBg = card, BarMaxW = tw,
+                            IsEnemy = true, IsCapturable = fu.IsCapturable, IsBoss = fu.IsBoss
+                        });
+                    }
+                }
+            }
+
+            // ---- 3B. 中央 4:3 实景手绘战术自走棋视口（带奇幻雕花金属外框） ----
+            var frame = MakePanel(currentScreen.transform, 6, areaY - 5, 708, areaH + 10, true);
+            frame.color = new Color(1f, 0.94f, 0.78f, 0.96f);
 
             var area = NewUIObject("BattleArea", currentScreen.transform);
-            SetRect(area, 12, areaY, 696, areaH);
+            SetRect(area, 12, areaY, areaW, areaH);
             var raw = area.AddComponent<RawImage>();
             raw.color = Color.white;
 
@@ -1037,30 +1220,136 @@ namespace XingXian.Game
             view.Init();
             raw.texture = view.Texture;
 
-            // 底部实时交互决策栏：投掷捕捉胶囊 & 紧急撤退保命！
-            MakePanel(currentScreen.transform, 12, 14, 696, 92, true);
-            var capBtn = MakeButton("投掷捕捉胶囊", currentScreen.transform, 24, 24, 430, 72, () =>
-            {
-                bool ok = gc.TryThrowCapsuleInBattle(out Vector3 targetPos);
-                if (targetPos != Vector3.zero)
-                    BattleView.Active?.PlayCapsuleThrowEffect(targetPos, ok);
-            }, gold: true, fontSize: 20);
-            liveCapsuleBtnImg = capBtn.GetComponent<Image>();
-            liveCapsuleBtnText = capBtn.GetComponentInChildren<Text>();
+            // ---- 3C. 我方出战精灵小队实时战术状态栏（实时血量、护盾、0~100 必杀怒气槽、携带技能） ----
+            var allyPanel = MakePanel(currentScreen.transform, 10, allyY, 700, allyBarH, false);
+            MakeText("✦ 我方远征战队 · 实时生命与必杀怒气监控（满100怒自动释放携带专属技）",
+                allyPanel.transform, 14, allyBarH - 24, 672, 20, 12, UIStyle.Gold, TextAnchor.MiddleLeft, true);
 
-            MakeButton("紧急撤退保命\n(防团灭遗失!)", currentScreen.transform, 468, 24, 226, 72, () => gc.EmergencyRetreatFromBattle(), danger: true, fontSize: 16);
+            if (sim != null)
+            {
+                var allies = sim.AllSpawned.FindAll(u => u.Team == 0 && !u.IsClone);
+                int aCnt = Mathf.Clamp(allies.Count, 1, 4);
+                float gap = 8f;
+                float cw = (676f - gap * (aCnt - 1)) / aCnt;
+                float ch = allyBarH - 30f;
+
+                for (int i = 0; i < allies.Count && i < 4; i++)
+                {
+                    var au = allies[i];
+                    float cx = 12f + i * (cw + gap);
+                    var card = MakeSolidBox(allyPanel.transform, cx, 4f, cw, ch, new Color(0.11f, 0.18f, 0.38f, 0.96f));
+
+                    float iconSz = Mathf.Clamp(ch - 26f, 44f, 68f);
+                    var av = NewUIObject("AllyIcon", card.transform);
+                    SetRect(av, 6f, ch - iconSz - 4f, iconSz, iconSz);
+                    var avi = av.AddComponent<Image>();
+                    avi.sprite = SpriteFactory.Get(au.Source);
+                    avi.preserveAspect = true;
+
+                    float tx = iconSz + 10f;
+                    float tw = Mathf.Max(52f, cw - tx - 8f);
+                    MakeText($"{au.Source.DisplayName} Lv.{au.Source.Level}", card.transform, tx, ch - 23f, tw, 19f, 12,
+                        au.Source.IsShiny ? UIStyle.Gold : UIStyle.TextMain, TextAnchor.MiddleLeft, true);
+                    var skTxt = MakeText($"技《{au.Source.ActiveSkill.Name}》", card.transform, tx, ch - 42f, tw, 17f, 11,
+                        ElemTextColor(au.Source.Species.Element), TextAnchor.MiddleLeft, true);
+
+                    float barW = cw - 16f;
+                    // 实时血条 + 数值
+                    var hpTxt = MakeText($"HP {au.Hp:F0}/{au.MaxHp:F0}", card.transform, 8f, 25f, barW, 15f, 10, UIStyle.HpGreen, TextAnchor.MiddleLeft, true);
+                    MakeSolidBox(card.transform, 8f, 16f, barW, 8f, new Color(0.03f, 0.05f, 0.12f, 0.96f));
+                    var hpFill = MakeSolidBox(card.transform, 8f, 16f, barW, 8f, UIStyle.HpGreen);
+
+                    // 实时怒气条
+                    MakeSolidBox(card.transform, 8f, 5f, barW, 7f, new Color(0.03f, 0.05f, 0.12f, 0.96f));
+                    var rageFill = MakeSolidBox(card.transform, 8f, 5f, 1f, 7f, new Color(1f, 0.76f, 0.20f, 1f));
+
+                    liveHudCards.Add(new LiveUnitHudRefs
+                    {
+                        UnitId = au.UnitId, Source = au.Source,
+                        HpFill = hpFill.GetComponent<RectTransform>(), HpFillImg = hpFill,
+                        HpText = hpTxt, RageFill = rageFill.GetComponent<RectTransform>(),
+                        SubText = skTxt, CardBg = card, BarMaxW = barW,
+                        IsEnemy = false
+                    });
+                }
+            }
+
             UpdateLiveBattleHUD();
         }
 
         void UpdateLiveBattleHUD()
         {
             var gc = GameController.I;
-            if (liveToastText != null)
+            var sim = gc.ActiveSim;
+            if (liveToastText != null && !string.IsNullOrEmpty(gc.LiveBattleToast))
                 liveToastText.text = gc.LiveBattleToast;
 
-            if (liveCapsuleBtnText != null && gc.ActiveSim != null)
+            // 实时同步敌我双方所有出战精灵/反派魔物的血条、怒气槽与存活/收服状态！
+            if (sim != null && liveHudCards.Count > 0)
             {
-                var target = gc.ActiveSim.FindCapturableTarget(out float chance);
+                foreach (var hud in liveHudCards)
+                {
+                    BattleUnit u = null;
+                    for (int i = 0; i < sim.AllSpawned.Count; i++)
+                        if (sim.AllSpawned[i].UnitId == hud.UnitId) { u = sim.AllSpawned[i]; break; }
+                    if (u == null) continue;
+
+                    float hpPct = u.Dead ? 0f : Mathf.Clamp01(u.Hp / Mathf.Max(1f, u.MaxHp));
+                    if (hud.HpFill != null)
+                        hud.HpFill.sizeDelta = new Vector2(Mathf.Max(0f, hud.BarMaxW * hpPct), hud.HpFill.sizeDelta.y);
+
+                    if (hud.IsEnemy)
+                    {
+                        if (hud.SubText != null)
+                        {
+                            if (u.IsCaptured)
+                            {
+                                hud.SubText.text = "✓已胶囊收服!";
+                                hud.SubText.color = UIStyle.Gold;
+                            }
+                            else if (u.Dead)
+                            {
+                                hud.SubText.text = "✕已击溃";
+                                hud.SubText.color = UIStyle.TextSub;
+                            }
+                            else if (u.CaptureDazed)
+                            {
+                                hud.SubText.text = "★濒死快抓(96%)!";
+                                hud.SubText.color = UIStyle.Gold;
+                            }
+                            else
+                            {
+                                hud.SubText.text = $"HP {(hpPct * 100f):F0}%";
+                                hud.SubText.color = hud.IsCapturable ? UIStyle.HpGreen : UIStyle.TextSub;
+                            }
+                        }
+                        if (hud.CardBg != null && u.Dead)
+                            hud.CardBg.color = new Color(0.07f, 0.08f, 0.14f, 0.72f);
+                    }
+                    else
+                    {
+                        float ragePct = u.Dead ? 0f : Mathf.Clamp01(u.Rage / 100f);
+                        if (hud.RageFill != null)
+                            hud.RageFill.sizeDelta = new Vector2(Mathf.Max(0f, hud.BarMaxW * ragePct), hud.RageFill.sizeDelta.y);
+                        if (hud.HpFillImg != null)
+                            hud.HpFillImg.color = hpPct < 0.35f ? UIStyle.Danger : UIStyle.HpGreen;
+                        if (hud.HpText != null)
+                        {
+                            string shStr = u.Shield > 5f ? $" +盾{u.Shield:F0}" : "";
+                            hud.HpText.text = u.Dead
+                                ? "✕ 已重伤退场"
+                                : $"HP {u.Hp:F0}/{u.MaxHp:F0}{shStr}  |  怒 {u.Rage:F0}%";
+                            hud.HpText.color = u.Dead ? UIStyle.Danger : (hpPct < 0.35f ? new Color(1f, 0.65f, 0.40f) : UIStyle.HpGreen);
+                        }
+                        if (hud.CardBg != null && u.Dead)
+                            hud.CardBg.color = new Color(0.14f, 0.08f, 0.12f, 0.75f);
+                    }
+                }
+            }
+
+            if (liveCapsuleBtnText != null && sim != null)
+            {
+                var target = sim.FindCapturableTarget(out float chance);
                 int caps = gc.Profile.Capsules;
                 if (target != null)
                 {
@@ -1073,9 +1362,9 @@ namespace XingXian.Game
                 }
                 else
                 {
-                    liveCapsuleBtnText.text = gc.ActiveSim.CapturedSpirit != null
-                        ? $"✓ 已成功收服【{gc.ActiveSim.CapturedSpirit.DisplayName}】！"
-                        : $"当前无野生可抓目标 (胶囊余 {caps})";
+                    liveCapsuleBtnText.text = sim.CapturedSpirit != null
+                        ? $"✓ 已成功收服【{sim.CapturedSpirit.DisplayName}】！"
+                        : $"当前无野生精灵可抓 (反派魔物不可抓 · 胶囊余{caps})";
                     if (liveCapsuleBtnImg != null) liveCapsuleBtnImg.sprite = UIStyle.BlueButton();
                     liveCapsuleBtnText.color = new Color(0.75f, 0.85f, 1f);
                 }

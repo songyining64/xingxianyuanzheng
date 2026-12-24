@@ -833,6 +833,125 @@ namespace XingXian.Core
                     frameEvents.Add($"B:{u.UnitId}:🐉龙血觉醒!");
                     break;
                 }
+                // ============ 反派魔物军团与关底首领专属技能 ============
+                case "mon_laser_sweep": // 帝国斥候飞碟：脉冲贯穿射束（直线激光 + 禁疗减速）
+                {
+                    foreach (var e in new List<BattleUnit>(ActiveUnits))
+                    {
+                        if (e.Team != u.Team && !e.Dead && Math.Abs(e.Y - primaryTarget.Y) <= 44f)
+                        {
+                            frameEvents.Add($"L:{u.UnitId}:{e.UnitId}");
+                            e.AntiHealTimer = 3.5f;
+                            e.SlowTimer = 2.5f;
+                            ApplyDamage(u, e, basePower * ElementRules.DamageMultiplier(u.Source.Species.Element, e.Source.Species.Element), false, false);
+                        }
+                    }
+                    break;
+                }
+                case "mon_plasma_barrage": // 暗星突击机兵：过载等离子炮（护盾 + 区域等离子轰炸）
+                {
+                    u.Shield += u.MaxHp * 0.22f;
+                    frameEvents.Add($"A:{u.UnitId}:{primaryTarget.UnitId}");
+                    frameEvents.Add($"N:{primaryTarget.UnitId}:78");
+                    foreach (var e in new List<BattleUnit>(ActiveUnits))
+                        if (e.Team != u.Team && !e.Dead && Dist(primaryTarget, e) <= 78f)
+                            ApplyDamage(u, e, basePower * ElementRules.DamageMultiplier(u.Source.Species.Element, e.Source.Species.Element), false, false);
+                    break;
+                }
+                case "mon_orbital_strike": // ★BOSS 棱晶歼灭主脑：轨道歼灭齐射（主脑护盾 + 全场轨道激光）
+                {
+                    u.Shield += u.MaxHp * 0.30f;
+                    frameEvents.Add($"N:{u.UnitId}:165");
+                    foreach (var e in new List<BattleUnit>(ActiveUnits))
+                    {
+                        if (e.Team != u.Team && !e.Dead)
+                        {
+                            frameEvents.Add($"L:{u.UnitId}:{e.UnitId}");
+                            e.SlowTimer = 2.5f;
+                            ApplyDamage(u, e, basePower * ElementRules.DamageMultiplier(u.Source.Species.Element, e.Source.Species.Element), false, true);
+                        }
+                    }
+                    break;
+                }
+                case "mon_acid_carapace": // 蚀星镰甲虫：腐蚀毒囊爆（硬化护盾 + 周围强酸毒雾）
+                {
+                    u.Shield += u.MaxHp * 0.28f;
+                    frameEvents.Add($"N:{u.UnitId}:86");
+                    foreach (var e in new List<BattleUnit>(ActiveUnits))
+                    {
+                        if (e.Team != u.Team && !e.Dead && Dist(u, e) <= 88f)
+                        {
+                            e.Dots.Add(new DotEffect { HpPctPerTick = 0.004f, TicksLeft = 35, Elem = ElementType.Nature });
+                            ApplyDamage(u, e, basePower * ElementRules.DamageMultiplier(u.Source.Species.Element, e.Source.Species.Element), false, false);
+                        }
+                    }
+                    break;
+                }
+                case "mon_frenzy_bite": // 赤鳞恐颚兽：狂暴撕咬冲锋（破甲 + 噬血）
+                {
+                    primaryTarget.DefBreakTimer = 4.0f;
+                    frameEvents.Add($"N:{primaryTarget.UnitId}:52");
+                    float dealt = ApplyDamage(u, primaryTarget, basePower * ElementRules.DamageMultiplier(u.Source.Species.Element, primaryTarget.Source.Species.Element), false, true);
+                    HealUnit(u, dealt * 0.45f);
+                    break;
+                }
+                case "mon_hive_spore": // ★BOSS 蚀星母巢主宰：母巢蚀星毒潮（全场毒潮 + 虫群治疗）
+                {
+                    frameEvents.Add($"N:{u.UnitId}:170");
+                    foreach (var e in new List<BattleUnit>(ActiveUnits))
+                    {
+                        if (e.Team != u.Team && !e.Dead)
+                        {
+                            e.Dots.Add(new DotEffect { HpPctPerTick = 0.0045f, TicksLeft = 40, Elem = ElementType.Nature });
+                            ApplyDamage(u, e, basePower * ElementRules.DamageMultiplier(u.Source.Species.Element, e.Source.Species.Element), false, false);
+                        }
+                    }
+                    foreach (var ally in ActiveUnits)
+                        if (ally.Team == u.Team && !ally.Dead) HealUnit(ally, ally.MaxHp * 0.15f);
+                    break;
+                }
+                case "mon_void_drain": // 虚空噬魂魔：虚空窃怒闪（闪现切后 + 抽取26怒气）
+                {
+                    var vip = FindHighestAtkEnemy(u.Team) ?? primaryTarget;
+                    u.X = Math.Clamp(vip.X + (u.Team == 0 ? 22f : -22f), 24f, WIDTH - 24f);
+                    u.Y = vip.Y;
+                    float stolen = Math.Min(26f, vip.Rage);
+                    vip.Rage -= stolen;
+                    u.Rage = Math.Min(100f, u.Rage + stolen);
+                    frameEvents.Add($"N:{vip.UnitId}:48");
+                    ApplyDamage(u, vip, basePower * ElementRules.DamageMultiplier(u.Source.Species.Element, vip.Source.Species.Element), false, false);
+                    break;
+                }
+                case "mon_abyss_bulwark": // 暗渊黑甲禁卫：黑铁震地斩（38%重盾嘲讽 + 震地眩晕）
+                {
+                    u.Shield += u.MaxHp * 0.38f;
+                    u.TauntTimer = 4.0f;
+                    frameEvents.Add($"N:{u.UnitId}:92");
+                    foreach (var e in new List<BattleUnit>(ActiveUnits))
+                    {
+                        if (e.Team != u.Team && !e.Dead && Dist(u, e) <= 95f)
+                        {
+                            e.StunTimer = Math.Max(e.StunTimer, 1.2f);
+                            ApplyDamage(u, e, basePower * ElementRules.DamageMultiplier(u.Source.Species.Element, e.Source.Species.Element), false, false);
+                        }
+                    }
+                    break;
+                }
+                case "mon_wyrm_cataclysm": // ★BOSS 裂渊棘甲魔龙：裂渊魔龙灭世息（全场暗焰破甲灼烧）
+                {
+                    frameEvents.Add($"N:{u.UnitId}:175");
+                    foreach (var e in new List<BattleUnit>(ActiveUnits))
+                    {
+                        if (e.Team != u.Team && !e.Dead)
+                        {
+                            frameEvents.Add($"L:{u.UnitId}:{e.UnitId}");
+                            e.DefBreakTimer = 4.0f;
+                            e.Dots.Add(new DotEffect { HpPctPerTick = 0.005f, TicksLeft = 35, Elem = ElementType.Fire });
+                            ApplyDamage(u, e, basePower * ElementRules.DamageMultiplier(u.Source.Species.Element, e.Source.Species.Element), false, true);
+                        }
+                    }
+                    break;
+                }
                 default: // "dragon_roar" ③ 星穹龙皇炮：全屏巨龙吐息，存活友军越多伤害越高！
                 {
                     int allies = ActiveUnits.FindAll(a => a.Team == u.Team && !a.Dead).Count;

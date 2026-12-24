@@ -35,7 +35,7 @@ namespace XingXian.Core
         public int BattlesWon;
 
         public SpeciesTemplate Species => GameDB.GetSpecies(SpeciesId);
-        public string DisplayName => (IsShiny ? "★" : "") + Species.GetName(EvoStage);
+        public string DisplayName => (!Species.IsMonster && IsShiny ? "★" : "") + Species.GetName(EvoStage);
 
         public SignatureSkill ActiveSkill
         {
@@ -60,10 +60,12 @@ namespace XingXian.Core
         public float CalcStat(StatId st)
         {
             var sp = Species;
-            float stageMul = 1f + (EvoStage - 1) * (sp.MaxStage == 2 ? 0.75f : 0.55f);
+            float stageMul = sp.IsMonster
+                ? (Level >= 10 ? 1.85f : (Level >= 5 ? 1.40f : 1.0f))
+                : (1f + (EvoStage - 1) * (sp.MaxStage == 2 ? 0.75f : 0.55f));
             float lvMul = 1f + (Level - 1) * 0.10f;
             float race = StatBlock.ForBody(sp.Body)[st];
-            float shiny = IsShiny ? 1.06f : 1f;
+            float shiny = (!sp.IsMonster && IsShiny) ? 1.06f : 1f;
             float aff = AffinitySystem.StatMul(AffinityLevel);
             float equip = 1f;
             foreach (var eq in Equips) equip += eq.AffixPct(st);
@@ -145,6 +147,30 @@ namespace XingXian.Core
                 FreePoints = Math.Max(0, (level - 1) * 2),
             };
             return created;
+        }
+
+        // 生成关卡反派魔物 / 帝国机甲 / 星域首领 Boss（不可捕捉、无闪光词条）
+        public static SavedSpirit CreateMonster(Random rng, int monsterSpeciesId, int level = 1, bool isBoss = false)
+        {
+            var natures = new[] { NatureType.Brave, NatureType.Adamant, NatureType.Calm, NatureType.Fierce };
+            var tal = new int[StatSystem.Count];
+            int minT = isBoss ? 14 : 6;
+            int maxT = isBoss ? 25 : 18;
+            for (int i = 0; i < StatSystem.Count; i++) tal[i] = rng.Next(minT, maxT + 1);
+
+            return new SavedSpirit
+            {
+                Uid = "MON_" + Guid.NewGuid().ToString("N").Substring(0, 12),
+                SpeciesId = monsterSpeciesId,
+                Level = Math.Max(1, level),
+                EvoStage = 1,
+                IsShiny = false,
+                Nature = natures[rng.Next(natures.Length)],
+                SelectedSkillIndex = 0,
+                HpPct = 1f,
+                Talent = tal,
+                FreePoints = 0,
+            };
         }
 
         // 付费/活动直购精灵：直接以最终形态入库，天赋有保底但不高于正常上限

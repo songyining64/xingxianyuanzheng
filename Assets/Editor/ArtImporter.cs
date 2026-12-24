@@ -15,7 +15,9 @@ namespace XingXian.EditorTools
             importer.mipmapEnabled = false;
             importer.alphaIsTransparency = true;
             importer.isReadable = true;
-            importer.maxTextureSize = assetPath.Contains("Resources/Art/Spirits/") ? 512 : 256;
+            importer.maxTextureSize = assetPath.Contains("Resources/Art/Maps/") ? 1024 : ((assetPath.Contains("Resources/Art/Spirits/") || assetPath.Contains("Resources/Art/Monsters/")) ? 512 : 256);
+            if (assetPath.Contains("Resources/Art/UI/ui_border_"))
+                importer.spriteBorder = new Vector4(24, 24, 24, 24);
             importer.filterMode = FilterMode.Bilinear;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
         }
